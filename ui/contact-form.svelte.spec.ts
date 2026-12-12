@@ -5,6 +5,10 @@ import { page } from 'vitest/browser'
 import { page as appPage, VOICE_TRANSCRIBE_URL } from 'eigen-sdk/official/ui'
 import { FakeMediaRecorder, installVoiceDoubles } from 'eigen-sdk/official/ui/test-doubles'
 import ContactForm from './contact-form.svelte'
+import type { ReadDescription } from '../client'
+
+/** The spec's mock (typed by its one draft) as the component's generic read prop. */
+const asRead = (fn: unknown) => fn as ReadDescription
 
 const contact = (over: Partial<ContactDto> = {}): ContactDto => ({
   id: 'c1',
@@ -18,6 +22,12 @@ const contact = (over: Partial<ContactDto> = {}): ContactDto => ({
   lastContactedOn: '2026-11-01',
   nextFollowUpOn: '2026-11-20',
   nextStep: 'Send the deck',
+  stage: 'inbox',
+  ownerId: null,
+  ownerName: null,
+  via: null,
+  latestStatus: null,
+  waitingSince: null,
   shared: false,
   sharedWith: [],
   sharedWithViewer: false,
@@ -131,7 +141,7 @@ describe('contact-form.svelte: tell me about them', () => {
       submitLabel: 'Add contact',
       newVisibility: 'private',
       describeOpen: true,
-      read,
+      read: asRead(read),
     })
     await page.getByRole('textbox', { name: 'Tell me about them' }).fill('Mara Voss from Northwind, an investor')
     await page.getByRole('button', { name: 'Fill in the form' }).click()
@@ -164,7 +174,7 @@ describe('contact-form.svelte: tell me about them', () => {
     appPage.data = { shell: { dictation: { ready: true } } }
     try {
       const read = vi.fn(async () => draft({ name: 'Jon Park', title: 'Printer', tags: ['production'] }))
-      render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read })
+      render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read: asRead(read) })
       await page.getByTestId('contact-describe-voice-mic').click()
       await expect.element(page.getByTestId('contact-describe-voice-bar')).toBeInTheDocument()
       FakeMediaRecorder.instances.at(-1)!.emitChunk([1, 2, 3])
@@ -186,7 +196,7 @@ describe('contact-form.svelte: tell me about them', () => {
   it('without speech (no endpoint key) the mic says why — typing still works', async () => {
     appPage.data = { shell: { dictation: { ready: false, missing: 'endpoint_key' } } }
     const read = vi.fn(async () => draft({ name: 'Mara Voss' }))
-    render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read })
+    render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read: asRead(read) })
     await expect.element(page.getByTestId('contact-describe-voice-mic')).toBeDisabled()
     await page.getByRole('textbox', { name: 'Tell me about them' }).fill('Mara Voss')
     await page.getByRole('button', { name: 'Fill in the form' }).click()
@@ -207,7 +217,7 @@ describe('contact-form.svelte: tell me about them', () => {
         tags: ['partner'],
       }),
     )
-    render(ContactForm, { contact: contact({ metHow: null }), submitLabel: 'Save', action: '?/save', read })
+    render(ContactForm, { contact: contact({ metHow: null }), submitLabel: 'Save', action: '?/save', read: asRead(read) })
     // folded away on the edit form: the fields come first
     await expect.element(page.getByTestId('contact-describe-text')).not.toBeVisible()
     await page.getByText('Tell me about them').click()
@@ -241,7 +251,7 @@ describe('contact-form.svelte: tell me about them', () => {
 
   it('"Use all new values" takes every change', async () => {
     const read = vi.fn(async () => draft({ organisation: 'Acme Ventures', title: 'Managing partner' }))
-    render(ContactForm, { contact: contact(), submitLabel: 'Save', describeOpen: true, read })
+    render(ContactForm, { contact: contact(), submitLabel: 'Save', describeOpen: true, read: asRead(read) })
     await page.getByRole('textbox', { name: 'Tell me about them' }).fill('Mara moved to Acme')
     await page.getByRole('button', { name: 'Fill in the form' }).click()
     await page.getByRole('button', { name: 'Use all new values' }).click()
