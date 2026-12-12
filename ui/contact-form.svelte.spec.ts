@@ -2,7 +2,8 @@ import type { ContactDraft, ContactDto } from '../types'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render } from 'vitest-browser-svelte'
 import { page } from 'vitest/browser'
-import { page as appPage, VOICE_TRANSCRIBE_URL } from 'eigen-sdk/official/ui'
+import { VOICE_TRANSCRIBE_URL } from 'eigen-sdk/official/ui'
+import { setIslandTestProps } from 'eigen-sdk/official/ui/island-test'
 import { FakeMediaRecorder, installVoiceDoubles } from 'eigen-sdk/official/ui/test-doubles'
 import ContactForm from './contact-form.svelte'
 import type { ReadDescription } from '../client'
@@ -119,7 +120,6 @@ describe('contact-form.svelte: tell me about them', () => {
   })
   afterEach(() => {
     document.removeEventListener('submit', countSubmit, true)
-    appPage.data = {}
   })
 
   it('typed description → the AI’s reading prefills the empty form; nothing is sent until Save', async () => {
@@ -171,7 +171,7 @@ describe('contact-form.svelte: tell me about them', () => {
     const doubles = installVoiceDoubles()
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ transcript: 'Jon Park, printer in Leipzig' }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
-    appPage.data = { shell: { dictation: { ready: true } } }
+    setIslandTestProps({ coreData: { shell: { dictation: { ready: true } } } })
     try {
       const read = vi.fn(async () => draft({ name: 'Jon Park', title: 'Printer', tags: ['production'] }))
       render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read: asRead(read) })
@@ -194,7 +194,7 @@ describe('contact-form.svelte: tell me about them', () => {
   })
 
   it('without speech (no endpoint key) the mic says why — typing still works', async () => {
-    appPage.data = { shell: { dictation: { ready: false, missing: 'endpoint_key' } } }
+    setIslandTestProps({ coreData: { shell: { dictation: { ready: false, missing: 'endpoint_key' } } } })
     const read = vi.fn(async () => draft({ name: 'Mara Voss' }))
     render(ContactForm, { submitLabel: 'Add contact', describeOpen: true, read: asRead(read) })
     await expect.element(page.getByTestId('contact-describe-voice-mic')).toBeDisabled()
