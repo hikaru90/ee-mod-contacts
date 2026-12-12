@@ -256,14 +256,28 @@ describe.skipIf(!url)('contacts: the vocabulary port and a member who left (Post
   }
 
   it('vocabulary: own and team-shared contacts, newest first, at most the limit; never another person’s private one', async () => {
-    await contact(ana, 'Mara', false, '2026-12-01T10:00:00Z')
-    await contact(ben, 'Jonas', true, '2026-12-02T10:00:00Z')
-    await contact(ben, 'Secret', false, '2026-12-03T10:00:00Z')
-    expect(await contactVocabulary(db, ana, 10)).toEqual([
-      { name: 'Jonas', organisation: null },
-      { name: 'Mara', organisation: 'Northwind' },
-    ])
-    expect(await contactVocabulary(db, ana, 1)).toEqual([{ name: 'Jonas', organisation: null }])
+    // The vocabulary reads every team-shared contact of the company, so other runs' shared rows in the
+    // shared test DB would show up too. The query runs on its own connection over a temporary contacts
+    // table (same columns and defaults; a temp table shadows public.contacts on that connection) holding
+    // only this test's rows: nothing another run wrote is seen, and it is gone with the connection.
+    const one = postgres(url!, { prepare: false, max: 1, onnotice: () => {} })
+    try {
+      await one`create temp table contacts (like public.contacts including defaults)`
+      const own = drizzle(one, { schema })
+      const add = (createdBy: string, name: string, shared: boolean, updatedAt: string) =>
+        one`insert into contacts (id, name, organisation, created_by, created_by_kind, shared, updated_at)
+          values (${randomUUID()}, ${name}, ${name === 'Mara' ? 'Northwind' : null}, ${createdBy}, 'user', ${shared}, ${updatedAt})`
+      await add(ana, 'Mara', false, '2026-12-01T10:00:00Z')
+      await add(ben, 'Jonas', true, '2026-12-02T10:00:00Z')
+      await add(ben, 'Secret', false, '2026-12-03T10:00:00Z')
+      expect(await contactVocabulary(own, ana, 10)).toEqual([
+        { name: 'Jonas', organisation: null },
+        { name: 'Mara', organisation: 'Northwind' },
+      ])
+      expect(await contactVocabulary(own, ana, 1)).toEqual([{ name: 'Jonas', organisation: null }])
+    } finally {
+      await one.end()
+    }
   })
 
   it('forgetting a member deletes the shares with them, their default and their Next up pick; their contacts stay; twice is fine', async () => {
