@@ -14,6 +14,9 @@ import {
 } from './schema'
 import { CHANNEL_TYPES } from './types'
 
+/** contacts.sync changedSince answers contacts last changed at least this long ago (published/ports.ts). */
+export const SYNC_SETTLE_SECONDS = 5
+
 /** Contacts' tables in Postgres (schema.ts): in mod_contacts, on the module's own connection (ctx.data.db()). */
 export type ContactsDb = PostgresJsDatabase<typeof schema>
 
@@ -234,6 +237,9 @@ export function dbContactsStore(db: ContactsDb, groupsOf: GroupsOf): ContactsSto
         .where(
           and(
             eq(contacts.shared, true),
+            // Settled rows only: updated_at is the app's clock, so a write committing late could land
+            // behind a cursor that already moved on (published/ports.ts).
+            sql`${contacts.updatedAt} <= now() - make_interval(secs => ${SYNC_SETTLE_SECONDS})`,
             after === null
               ? undefined
               : sql`(${contacts.updatedAt}, ${contacts.id}) > (${after.stamp}::timestamptz, ${after.id}::uuid)`,
