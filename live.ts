@@ -1,11 +1,12 @@
 import type { OfficialModuleContext } from 'eigen-sdk/official'
-import type { ContactMailPort, ContactsDeps } from './service'
+import type { ContactsSync } from './published/ports'
 import type { Directory } from './store'
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { auditOf, authOf, directoryOf, mailOf, timeOf } from 'eigen-sdk/official'
 import { contactsContext } from './context'
 import { contactVocabulary, dbContactsStore, dbNextUpCache, forgetContactsMember, type ContactsDb } from './db-store'
 import * as schema from './schema'
+import { syncChangedSince, syncGet, syncUpdateIdentity, type ContactMailPort, type ContactsDeps } from './service'
 import { dayIn, HISTORY_MAIL_LIMIT } from './types'
 
 /**
@@ -54,6 +55,15 @@ export function liveContactMail(ctx: OfficialModuleContext = contactsContext()):
 /** The port contacts.vocabulary (published/ports.ts). */
 export function liveVocabulary(ctx: OfficialModuleContext, userId: string, limit: number) {
   return contactVocabulary(db(ctx), userId, limit)
+}
+
+/** The port contacts.sync (published/ports.ts): team-shared contacts for the CRM, its writes as `service:crm`. */
+export function liveSync(ctx: OfficialModuleContext): ContactsSync {
+  return {
+    changedSince: async (cursor, limit) => syncChangedSince(await contactsDeps(ctx), cursor, limit),
+    get: async (ids) => syncGet(await contactsDeps(ctx), ids),
+    updateIdentity: async (id, patch) => syncUpdateIdentity(await contactsDeps(ctx), id, patch),
+  }
 }
 
 /** lifecycle.memberRemoved: what contacts keeps of a member who left. */

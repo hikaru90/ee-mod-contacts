@@ -1,7 +1,19 @@
-import type { ContactPatch, ContactRow, ContactScope, ContactsStore, Directory, LogEntryRow, ShareRow, SharingChange } from './store'
+import type { ContactsSyncCursor, ContactsSyncEntry, ContactsSyncPatch } from './published/ports'
+import type {
+  ContactPatch,
+  ContactRow,
+  ContactScope,
+  ContactsStore,
+  Directory,
+  LogEntryRow,
+  ShareRow,
+  SharingChange,
+  SyncAfter,
+  SyncRow,
+} from './store'
 import { randomUUID } from 'node:crypto'
 import type { MailWithItem, MemberRole } from 'eigen-sdk/official'
-import { ContactsError } from './errors'
+import { ContactsError, ContactsSyncNotFound } from './errors'
 import {
   CHANNEL_TYPES,
   CONTACT_LIMITS,
@@ -1049,4 +1061,164 @@ export async function importContacts(
     payload: { ids: created.map((r) => r.id), shared, skipped: skipped.length },
   })
   return { created: await dtos(d, v, created), skipped }
+}
+
+// ── the CRM's sync (port contacts.sync, published/ports.ts; plan/phase-crm.md §6) ────────────────
+
+/**
+ * Only contacts shared with the whole team exist for the CRM's sync: a private contact, or one shared
+ * with some people only, is never read or written here (CRM records are company-wide). Its writes go
+ * through updateContact (the same parsing, limits and channel rules as a person's edit) as the service
+ * principal `service:crm` — the agent kind (Actor has no service kind; the row keeps no editor, so the
+ * `contacts.updated` event's principal is the record of who changed it).
+ */
+export const CRM_ACTOR: Actor = { kind: 'agent', id: 'service:crm' }
+
+/** One read or one get covers at most this many contacts. */
+export const SYNC_MAX = 500
+
+/** The channel types the CRM writes (a type left out of a patch stays as it is). */
+const SYNC_CHANNEL_TYPES = ['email', 'phone', 'linkedin'] as const satisfies readonly ChannelType[]
+const SYNC_PATCH_KEYS = ['name', 'organisation', 'title', 'channels'] as const
+
+/** A stamp as changedSince answers it (or a millisecond ISO time): UTC, up to six fractional digits. */
+const SYNC_STAMP = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d{1,6}))?Z$/
+
+function syncEntry({ row, stamp }: SyncRow): ContactsSyncEntry {
+  return {
+    id: row.id,
+    name: row.name,
+    organisation: row.organisation,
+    title: row.title,
+    channels: row.channels.map((c) => ({ type: c.type, value: c.type === 'email' ? c.value.trim().toLowerCase() : c.value })),
+    updatedAt: stamp,
+  }
+}
+
+/** The cursor as the stores compare it: six fractional digits, so text and timestamptz agree to the microsecond. */
+function syncAfter(cursor: unknown): SyncAfter | null {
+  if (cursor === null) return null
+  if (typeof cursor !== 'object' || Array.isArray(cursor)) {
+    throw new ContactsError('invalid', 'cursor must be null or { updatedAt, id } as changedSince answered it')
+  }
+  const c = cursor as { updatedAt?: unknown; id?: unknown }
+  const m = typeof c.updatedAt === 'string' ? SYNC_STAMP.exec(c.updatedAt) : null
+  if (!m) throw new ContactsError('invalid', `cursor.updatedAt must be a UTC ISO time as changedSince answered it, got ${JSON.stringify(c.updatedAt ?? null)}`)
+  return { stamp: `${m[1]}.${(m[2] ?? '').padEnd(6, '0')}Z`, id: parseId(c.id) }
+}
+
+function syncLimit(limit: unknown): number {
+  if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > SYNC_MAX) {
+    throw new ContactsError('invalid', `limit must be a whole number from 1 to ${SYNC_MAX}, got ${JSON.stringify(limit ?? null)}`)
+  }
+  return limit
+}
+
+/** Team-shared contacts changed after the cursor (updated_at, then id), oldest first. */
+export async function syncChangedSince(d: ContactsDeps, cursor: ContactsSyncCursor | null, limit: number): Promise<ContactsSyncEntry[]> {
+  const after = syncAfter(cursor)
+  return (await d.store.teamSharedChangedSince(after, syncLimit(limit))).map(syncEntry)
+}
+
+/** These contacts as they are now, in the order asked (each once); gone or not team-shared: left out. */
+export async function syncGet(d: ContactsDeps, rawIds: readonly string[]): Promise<ContactsSyncEntry[]> {
+  if (!Array.isArray(rawIds)) throw new ContactsError('invalid', 'ids must be a list of contact ids')
+  if (rawIds.length > SYNC_MAX) throw new ContactsError('invalid', `Ask for at most ${SYNC_MAX} contacts at once.`)
+  const ids = [...new Set(rawIds.map((id) => parseId(id)))]
+  if (ids.length === 0) return []
+  const byId = new Map((await d.store.teamShared(ids)).map((r) => [r.row.id, r]))
+  return ids.flatMap((id) => {
+    const r = byId.get(id)
+    return r ? [syncEntry(r)] : []
+  })
+}
+
+async function teamSharedOne(d: ContactsDeps, id: string): Promise<SyncRow> {
+  const [r] = await d.store.teamShared([id])
+  if (!r) throw new ContactsSyncNotFound(id)
+  return r
+}
+
+/** Optional text as the service stores it: trimmed, blank = null (anything else is the service's to refuse). */
+function sameOptionalText(value: unknown, stored: string | null): boolean {
+  if (value === null) return stored === null
+  if (typeof value !== 'string') return false
+  const text = value.trim()
+  return (text === '' ? null : text) === stored
+}
+
+/** Channel values compared as kept: trimmed; an email also without case (the stored spelling stays). */
+const channelKey = (type: ChannelType, value: string) => (type === 'email' ? value.trim().toLowerCase() : value.trim())
+
+/**
+ * The contact's channels with the patch's types replaced: each replaced type's new values stand where
+ * that type's first channel stood (appended, in email, phone, linkedin order, when it had none), every
+ * other channel keeps its place. null = no type actually changes.
+ */
+function replacedChannels(current: readonly Channel[], raw: unknown): Channel[] | null {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    throw new ContactsError('invalid', `patch.channels must be { ${SYNC_CHANNEL_TYPES.join(', ')} } lists`)
+  }
+  const given = raw as Record<string, unknown>
+  const extra = Object.keys(given).filter((k) => !(SYNC_CHANNEL_TYPES as readonly string[]).includes(k))
+  if (extra.length > 0) throw new ContactsError('invalid', `The CRM writes only ${SYNC_CHANNEL_TYPES.join(', ')} channels, not ${extra.join(', ')}.`)
+  const replace = new Map<ChannelType, string[]>()
+  for (const type of SYNC_CHANNEL_TYPES) {
+    const values = given[type]
+    if (values === undefined) continue
+    if (!Array.isArray(values) || values.some((v) => typeof v !== 'string')) {
+      throw new ContactsError('invalid', `patch.channels.${type} must be a list of text`)
+    }
+    const now = current.filter((c) => c.type === type).map((c) => c.value)
+    const same = now.length === values.length && now.every((v, i) => channelKey(type, v) === channelKey(type, values[i] as string))
+    if (!same) replace.set(type, values as string[])
+  }
+  if (replace.size === 0) return null
+  const out: Channel[] = []
+  const placed = new Set<ChannelType>()
+  for (const c of current) {
+    const values = replace.get(c.type)
+    if (values === undefined) out.push({ ...c })
+    else if (!placed.has(c.type)) {
+      placed.add(c.type)
+      out.push(...values.map((value) => ({ type: c.type, value })))
+    }
+  }
+  for (const [type, values] of replace) if (!placed.has(type)) out.push(...values.map((value) => ({ type, value })))
+  return out
+}
+
+/** Only what the patch really changes, as updateContact's input (it parses and limits it). */
+function identityChanges(row: ContactRow, patch: unknown): ContactInput {
+  if (patch === null || typeof patch !== 'object' || Array.isArray(patch)) throw new ContactsError('invalid', 'patch must be an object')
+  const p = patch as Record<string, unknown>
+  const extra = Object.keys(p).filter((k) => !(SYNC_PATCH_KEYS as readonly string[]).includes(k))
+  if (extra.length > 0) throw new ContactsError('invalid', `The CRM writes only ${SYNC_PATCH_KEYS.join(', ')}, not ${extra.join(', ')}.`)
+  const input: ContactInput = {}
+  if (p.name !== undefined && !(typeof p.name === 'string' && p.name.trim() === row.name)) input.name = p.name
+  if (p.organisation !== undefined && !sameOptionalText(p.organisation, row.organisation)) input.organisation = p.organisation
+  if (p.title !== undefined && !sameOptionalText(p.title, row.title)) input.title = p.title
+  if (p.channels !== undefined) {
+    const channels = replacedChannels(row.channels, p.channels)
+    if (channels !== null) input.channels = channels
+  }
+  return input
+}
+
+/**
+ * The CRM writes identity fields to a team-shared contact, as `service:crm`, through updateContact.
+ * A patch that changes nothing writes nothing (no update, no event; updated_at stays).
+ */
+export async function syncUpdateIdentity(d: ContactsDeps, rawId: string, patch: ContactsSyncPatch): Promise<ContactsSyncEntry> {
+  const id = parseId(rawId)
+  const current = await teamSharedOne(d, id)
+  const input = identityChanges(current.row, patch)
+  if (Object.keys(input).length === 0) return syncEntry(current)
+  try {
+    await updateContact(d, CRM_ACTOR, id, input)
+  } catch (err) {
+    if (err instanceof ContactsError && err.code === 'not_found') throw new ContactsSyncNotFound(id)
+    throw err
+  }
+  return syncEntry(await teamSharedOne(d, id))
 }

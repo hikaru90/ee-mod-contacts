@@ -88,6 +88,16 @@ export type SharingChange = { kind: 'share'; team: boolean; userIds: readonly st
 /** The stored defaults for new contacts: the person's own choice and the company's (null = not set). */
 export type StoredDefaults = { person: ContactVisibility | null; company: ContactVisibility | null }
 
+/**
+ * A team-shared contact as the `contacts.sync` port reads it: the row, and its `updated_at` to the
+ * microsecond as UTC ISO text with six fractional digits (`2026-12-15T09:00:00.123456Z`) — a JS Date
+ * keeps only milliseconds, and a cursor compared at a coarser precision than stored skips or repeats rows.
+ */
+export type SyncRow = { row: ContactRow; stamp: string }
+
+/** Where a `contacts.sync` read stopped: a `SyncRow.stamp` (six fractional digits, `Z`) and a lower-case id. */
+export type SyncAfter = { stamp: string; id: string }
+
 /** Persistence seam: the DB store in production, the in-memory one in unit tests. */
 export type ContactsStore = {
   insert(row: ContactRow): Promise<void>
@@ -116,6 +126,13 @@ export type ContactsStore = {
   setPersonDefault(userId: string, visibility: ContactVisibility | null): Promise<void>
   /** The company-wide default (null = private). */
   setCompanyDefault(visibility: ContactVisibility | null, by: string): Promise<void>
+  /**
+   * `contacts.sync`: team-shared contacts (shared = true) strictly after `after` by (updated_at, id),
+   * oldest first, at most `limit`; `null` = from the start. Never a private or person-shared contact.
+   */
+  teamSharedChangedSince(after: SyncAfter | null, limit: number): Promise<SyncRow[]>
+  /** `contacts.sync`: these contacts, those that exist and are team-shared (any order). */
+  teamShared(ids: readonly string[]): Promise<SyncRow[]>
 }
 
 /** A group of company members (Members › Groups). */

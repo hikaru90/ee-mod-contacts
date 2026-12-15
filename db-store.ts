@@ -1,4 +1,4 @@
-import type { ContactFilter, ContactRow, ContactScope, ContactsStore, NextUpCache } from './store'
+import type { ContactFilter, ContactRow, ContactScope, ContactsStore, NextUpCache, SyncRow } from './store'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, lte, or, sql, type SQL } from 'drizzle-orm'
 import type { PostgresJsDatabase } from 'drizzle-orm/postgres-js'
 import { z } from 'zod'
@@ -69,6 +69,14 @@ function filtered(filter: ContactFilter): SQL[] {
 }
 
 const byName = [asc(sql`lower(${contacts.name})`), asc(contacts.id)]
+
+/**
+ * `updated_at` to the microsecond, as UTC ISO text with six fractional digits (contacts.sync): the
+ * cursor round-trips through this text and `::timestamptz` exactly, which a JS Date (milliseconds) would not.
+ */
+const syncStamp = sql<string>`to_char(${contacts.updatedAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`
+
+const toSyncRow = (r: { contact: typeof contacts.$inferSelect; stamp: string }): SyncRow => ({ row: toRow(r.contact), stamp: r.stamp })
 
 export function dbContactsStore(db: ContactsDb, groupsOf: GroupsOf): ContactsStore {
   const scopedFor = async (scope: ContactScope) =>
@@ -218,6 +226,30 @@ export function dbContactsStore(db: ContactsDb, groupsOf: GroupsOf): ContactsSto
           target: contactCompanySettings.id,
           set: { defaultVisibility: visibility, updatedBy: by, updatedAt: new Date() },
         })
+    },
+    async teamSharedChangedSince(after, limit) {
+      const rows = await db
+        .select({ contact: contacts, stamp: syncStamp })
+        .from(contacts)
+        .where(
+          and(
+            eq(contacts.shared, true),
+            after === null
+              ? undefined
+              : sql`(${contacts.updatedAt}, ${contacts.id}) > (${after.stamp}::timestamptz, ${after.id}::uuid)`,
+          ),
+        )
+        .orderBy(asc(contacts.updatedAt), asc(contacts.id))
+        .limit(limit)
+      return rows.map(toSyncRow)
+    },
+    async teamShared(ids) {
+      if (ids.length === 0) return []
+      const rows = await db
+        .select({ contact: contacts, stamp: syncStamp })
+        .from(contacts)
+        .where(and(eq(contacts.shared, true), inArray(contacts.id, [...ids])))
+      return rows.map(toSyncRow)
     },
   }
 }

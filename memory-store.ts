@@ -8,6 +8,8 @@ import type {
   NextUpEntry,
   ShareRow,
   StoredDefaults,
+  SyncAfter,
+  SyncRow,
 } from './store'
 import type { ContactVisibility } from './types'
 
@@ -50,6 +52,11 @@ export function memoryContactsStore(): ContactsStore & {
     return true
   }
   const copy = (r: ContactRow): ContactRow => ({ ...r, channels: r.channels.map((c) => ({ ...c })), tags: [...r.tags] })
+  /** updated_at as the DB store's sync stamp: six fractional digits (a Date holds milliseconds, so the last three are 0). */
+  const syncRow = (r: ContactRow): SyncRow => ({ row: copy(r), stamp: r.updatedAt.toISOString().replace(/Z$/, '000Z') })
+  /** Postgres orders uuids byte by byte: the same as comparing their lower-case text. */
+  const syncOrder = (a: SyncAfter, b: SyncAfter) => (a.stamp < b.stamp ? -1 : a.stamp > b.stamp ? 1 : a.id < b.id ? -1 : a.id > b.id ? 1 : 0)
+  const syncKey = (s: SyncRow): SyncAfter => ({ stamp: s.stamp, id: s.row.id })
   return {
     rows,
     log,
@@ -152,6 +159,20 @@ export function memoryContactsStore(): ContactsStore & {
         .filter((e) => e.contactId === contactId)
         .sort((a, b) => b.on.localeCompare(a.on) || b.createdAt.getTime() - a.createdAt.getTime())
         .map((e) => ({ ...e }))
+    },
+    async teamSharedChangedSince(after, limit) {
+      return [...rows.values()]
+        .filter((r) => r.shared)
+        .map(syncRow)
+        .filter((s) => after === null || syncOrder(syncKey(s), after) > 0)
+        .sort((a, b) => syncOrder(syncKey(a), syncKey(b)))
+        .slice(0, limit)
+    },
+    async teamShared(ids) {
+      return ids.flatMap((id) => {
+        const r = rows.get(id)
+        return r && r.shared ? [syncRow(r)] : []
+      })
     },
   }
 }

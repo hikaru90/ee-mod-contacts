@@ -298,3 +298,56 @@ describe.skipIf(!url)('contacts: the vocabulary port and a member who left (Post
     expect(await sql`select 1 from contacts where id = ${theirs}`).toHaveLength(1)
   })
 })
+
+describe.skipIf(!url)('contacts: the sync port reads (Postgres)', () => {
+  // Like the vocabulary test: a temp contacts table on its own connection holds only this test's rows
+  // (the sync reads every team-shared contact of the company).
+  const withOwnTable = async (run: (db: ContactsDb, one: postgres.Sql) => Promise<void>) => {
+    const one = postgres(url!, { prepare: false, max: 1, onnotice: () => {} })
+    try {
+      await one`create temp table contacts (like public.contacts including defaults)`
+      await run(drizzle(one, { schema }), one)
+    } finally {
+      await one.end()
+    }
+  }
+  const add = (one: postgres.Sql, id: string, name: string, shared: boolean, updatedAt: string) =>
+    one`insert into contacts (id, name, created_by, created_by_kind, shared, updated_at)
+      values (${id}, ${name}, 'pg-spec-sync', 'user', ${shared}, ${updatedAt})`
+
+  it('team-shared only, ordered by (updated_at, id) to the microsecond; the cursor neither skips nor repeats', async () => {
+    await withOwnTable(async (db, one) => {
+      const a = '00000000-0000-4000-8000-00000000000a'
+      const b = '00000000-0000-4000-8000-00000000000b'
+      const c = '00000000-0000-4000-8000-00000000000c'
+      const d = '00000000-0000-4000-8000-00000000000d'
+      // b and c share an instant; a and d lie within the same millisecond as it, one microsecond apart.
+      await add(one, c, 'C', true, '2026-12-01T10:00:00.123456Z')
+      await add(one, b, 'B', true, '2026-12-01T10:00:00.123456Z')
+      await add(one, a, 'A', true, '2026-12-01T10:00:00.123455Z')
+      await add(one, d, 'D', true, '2026-12-01T10:00:00.123457Z')
+      await add(one, randomUUID(), 'Private', false, '2026-12-01T10:00:00.123456Z')
+      const store = dbContactsStore(db, async () => [])
+
+      const all = await store.teamSharedChangedSince(null, 10)
+      expect(all.map((r) => [r.row.name, r.stamp])).toEqual([
+        ['A', '2026-12-01T10:00:00.123455Z'],
+        ['B', '2026-12-01T10:00:00.123456Z'],
+        ['C', '2026-12-01T10:00:00.123456Z'],
+        ['D', '2026-12-01T10:00:00.123457Z'],
+      ])
+
+      const seen: string[] = []
+      let after: { stamp: string; id: string } | null = null
+      for (let page = 0; page < 10; page++) {
+        const rows = await store.teamSharedChangedSince(after, 1)
+        if (rows.length === 0) break
+        seen.push(rows[0]!.row.name)
+        after = { stamp: rows[0]!.stamp, id: rows[0]!.row.id }
+      }
+      expect(seen).toEqual(['A', 'B', 'C', 'D'])
+
+      expect((await store.teamShared([d, a, randomUUID()])).map((r) => r.row.name).sort()).toEqual(['A', 'D'])
+    })
+  })
+})

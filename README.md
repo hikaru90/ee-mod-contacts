@@ -18,6 +18,33 @@ process. Apache-2.0.
 | `vendor/eigen-sdk/official/ui/core/` | the core sources the UI kit reaches, copied by the core's `sdk-vendor.mjs` with `$lib` rewritten; `manifest.json` lists each with its sha256, the generated paraglide files, the island-shim map and the npm packages they need |
 | `scripts/check-imports.mjs` | only the SDK, own files and npm packages declared in `package.json` may be imported |
 
+## Ports
+
+What other modules and the core may read (types in `published/ports.ts`, listed in `release.json`
+`ports`, wired in `official.ts` → `live.ts`). A port answers `port_unavailable` while contacts is not
+loaded or switched off. Neither is ever logged.
+
+- **`contacts.vocabulary`**: `namesFor(userId, limit)`, the names and organisations of the contacts this
+  person added or the team shares, most recently updated first (the core's transcription prompt).
+- **`contacts.sync`** (CRM C5): the CRM's two-way sync of identity fields (name, organisation, title,
+  email / phone / LinkedIn channels).
+  - *Privacy:* only contacts shared with the whole team (`shared = true`) exist for it. A private contact,
+    or one shared with some people or groups only, is never read or written.
+  - *Reads:* `changedSince(cursor, limit)` answers team-shared contacts ordered by (`updated_at`, `id`),
+    strictly after the cursor (`null` = from the start), at most `limit` (1–500, else it throws).
+    `updatedAt` is UTC ISO text to the microsecond (`…:00.123456Z`, as Postgres keeps it), and the
+    cursor is compared as `timestamptz` at that precision, so no contact is skipped or repeated. Every
+    change moves `updated_at` (an edit, a logged contact, sharing or unsharing), so a contact that becomes
+    team-shared shows up. `get(ids)` (at most 500) leaves out ids that are gone or not team-shared.
+    Email values are trimmed and lower-cased.
+  - *Writes:* `updateIdentity(id, patch)` goes through `updateContact` (the same validation and limits
+    as a person's edit) as the actor `{ kind: 'agent', id: 'service:crm' }`: the `contacts.updated`
+    event names `service:crm`. A channel type in `patch.channels` replaces all of that type's channels,
+    placed where its first one stood (appended when there was none); other channels keep their place.
+    A patch that changes nothing (after trimming; emails without case) writes nothing and emits nothing.
+    A contact that is gone or not team-shared throws `ContactsSyncNotFound` (`name` = `ContactsSyncNotFound`);
+    a validation error throws as the service throws it.
+
 ## Run the gate
 
 ```sh

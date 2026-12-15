@@ -4,9 +4,10 @@
 // (/api/contacts) are routes/; they reach the module's context through context.ts, which tools(ctx)
 // binds when the host loads the module. Its tables live in its own schema mod_contacts (schema.ts;
 // adopted from the company schema by the host). Its approval gate and system seeding are on the
-// manifest. It publishes one port, `contacts.vocabulary` (published/ports.ts): the names the core's
-// transcription prompt offers.
-import { defineOfficialModule, type ContactsVocabulary, type OfficialModuleContext } from 'eigen-sdk/official'
+// manifest. It publishes two ports (published/ports.ts): `contacts.vocabulary`, the names the core's
+// transcription prompt offers, and `contacts.sync`, the team-shared contacts the CRM syncs its
+// identity fields with (CRM C5, plan/phase-crm.md §6; writes as `service:crm`).
+import { defineOfficialModule, type ContactsSync, type ContactsVocabulary, type OfficialModuleContext } from 'eigen-sdk/official'
 import { bindContactsContext } from './context'
 import { contactsManifest } from './manifest'
 import { createContactsTools } from './tools'
@@ -23,7 +24,12 @@ export default defineOfficialModule({
     const vocabulary: ContactsVocabulary = {
       namesFor: async (userId, limit) => (await live()).liveVocabulary(ctx, userId, limit),
     }
-    return { 'contacts.vocabulary': vocabulary }
+    const sync: ContactsSync = {
+      changedSince: async (cursor, limit) => (await live()).liveSync(ctx).changedSince(cursor, limit),
+      get: async (ids) => (await live()).liveSync(ctx).get(ids),
+      updateIdentity: async (id, patch) => (await live()).liveSync(ctx).updateIdentity(id, patch),
+    }
+    return { 'contacts.vocabulary': vocabulary, 'contacts.sync': sync }
   },
   lifecycle: {
     // A member left: the shares with them, their default for new contacts and their Next up pick go
