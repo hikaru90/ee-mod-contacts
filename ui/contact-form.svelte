@@ -281,7 +281,7 @@
             aria-label={m.contacts_channel_aria({ n: i + 1 })}
             maxlength={CONTACT_LIMITS.channelValue}
             placeholder={r.type === 'email'
-              ? 'name@example.com'
+              ? m.contacts_channel_email_placeholder()
               : r.type === 'phone'
                 ? '+49 30 1234567'
                 : r.type === 'linkedin'

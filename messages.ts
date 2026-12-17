@@ -8,6 +8,7 @@ import { defineMessages } from 'eigen-sdk/official'
  */
 export const contactsMessages = defineMessages('contacts', {
   en: {
+    contacts_channel_email_placeholder: "name@example.com",
     graph_save: "Save",
     graph_delete: "Delete",
     graph_edit: "Edit",
@@ -308,6 +309,7 @@ export const contactsMessages = defineMessages('contacts', {
     contacts_next_up_log_aria: "Log contact with {name}",
   },
   de: {
+    contacts_channel_email_placeholder: "name@beispiel.de",
     graph_save: "Speichern",
     graph_delete: "Löschen",
     graph_edit: "Bearbeiten",
