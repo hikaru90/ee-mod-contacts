@@ -7,52 +7,51 @@ import type { Channel, ContactDraft, LogDraft } from './types'
  * tags are only ever added. Nothing here saves: the person presses Save.
  */
 
-export type FieldSpec<K extends string> = { key: K; label: string }
-export type Filled<K extends string> = { key: K; label: string; value: string }
-export type Change<K extends string> = { key: K; label: string; from: string; to: string }
+export type Filled<K extends string> = { key: K; value: string }
+export type Change<K extends string> = { key: K; from: string; to: string }
 
-/** The contact form's text and date fields, labelled as the form labels them. */
+/** The contact form's text and date fields (ui/labels.ts names them in the person's language). */
 export const CONTACT_FIELDS = [
-  { key: 'name', label: 'Name' },
-  { key: 'organisation', label: 'Organisation' },
-  { key: 'title', label: 'Role or title' },
-  { key: 'metHow', label: 'Where or how you met' },
-  { key: 'whyRelevant', label: 'Why they matter' },
-  { key: 'lastContactedOn', label: 'Last in touch' },
-  { key: 'nextFollowUpOn', label: 'Next follow-up' },
-  { key: 'nextStep', label: 'Next step' },
-] as const satisfies ReadonlyArray<FieldSpec<Exclude<keyof ContactDraft, 'channels' | 'tags'>>>
+  'name',
+  'organisation',
+  'title',
+  'metHow',
+  'whyRelevant',
+  'lastContactedOn',
+  'nextFollowUpOn',
+  'nextStep',
+] as const satisfies ReadonlyArray<Exclude<keyof ContactDraft, 'channels' | 'tags'>>
 
-export type ContactFieldKey = (typeof CONTACT_FIELDS)[number]['key']
+export type ContactFieldKey = (typeof CONTACT_FIELDS)[number]
 
 export const LOG_FIELDS = [
-  { key: 'on', label: 'In touch on' },
-  { key: 'note', label: 'How it went' },
-  { key: 'nextFollowUpOn', label: 'Next follow-up' },
-  { key: 'nextStep', label: 'Next step' },
-] as const satisfies ReadonlyArray<FieldSpec<keyof LogDraft>>
+  'on',
+  'note',
+  'nextFollowUpOn',
+  'nextStep',
+] as const satisfies ReadonlyArray<keyof LogDraft>
 
-export type LogFieldKey = (typeof LOG_FIELDS)[number]['key']
+export type LogFieldKey = (typeof LOG_FIELDS)[number]
 
 /**
  * Per field: not said → nothing; empty (or still at its default) → filled;
  * the same → nothing; something else → a change to review.
  */
 export function planFields<K extends string>(
-  fields: ReadonlyArray<FieldSpec<K>>,
+  fields: ReadonlyArray<K>,
   current: Record<K, string>,
   draft: Partial<Record<K, string | null>>,
   defaults: Partial<Record<K, string>> = {},
 ): { filled: Filled<K>[]; changes: Change<K>[] } {
   const filled: Filled<K>[] = []
   const changes: Change<K>[] = []
-  for (const { key, label } of fields) {
+  for (const key of fields) {
     const to = draft[key]?.trim() ?? ''
     if (to === '') continue
     const from = current[key].trim()
     if (from === to) continue
-    if (from === '' || from === defaults[key]) filled.push({ key, label, value: to })
-    else changes.push({ key, label, from, to })
+    if (from === '' || from === defaults[key]) filled.push({ key, value: to })
+    else changes.push({ key, from, to })
   }
   return { filled, changes }
 }

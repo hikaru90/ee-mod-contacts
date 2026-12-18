@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ImportCandidate } from '../types'
-  import { enhance, ErrorNotice, Button, Label, type AgentReport } from 'eigen-sdk/official/ui'
+  import { enhance, ErrorNotice, Button, Label, uiLocale, type AgentReport } from 'eigen-sdk/official/ui'
+  import { ContactsError, sayMsg } from '../errors'
   import { m } from './m'
   import {
     CSV_SEPARATORS,
@@ -46,7 +47,7 @@
     try {
       return { rows: parseCsv(file.text, separator), error: null }
     } catch (err) {
-      return { rows: [], error: err instanceof Error ? err.message : String(err) }
+      return { rows: [], error: err instanceof ContactsError ? err.say(uiLocale()) : err instanceof Error ? err.message : String(err) }
     }
   })
   const columns = $derived(columnCount(csvRows.rows))
@@ -60,10 +61,10 @@
       if (file.kind === 'vcard') return { candidates: parseVcards(file.text), problems: [] }
       if (csvRows.error) return { candidates: [], problems: [csvRows.error] }
       const problems = checkMapping(targets)
-      if (problems.length > 0) return { candidates: [], problems }
+      if (problems.length > 0) return { candidates: [], problems: problems.map((p) => sayMsg(p, uiLocale())) }
       return { candidates: csvCandidates(csvRows.rows, targets, { headerRow }), problems: [] }
     } catch (err) {
-      return { candidates: [], problems: [err instanceof Error ? err.message : String(err)] }
+      return { candidates: [], problems: [err instanceof ContactsError ? err.say(uiLocale()) : err instanceof Error ? err.message : String(err)] }
     }
   })
   const tooMany = $derived(read.candidates.length > IMPORT_MAX)
@@ -131,7 +132,7 @@
             bind:value={separator}
             aria-label={m.contacts_import_separator()}
           >
-            {#each CSV_SEPARATORS as s (s.value)}<option value={s.value}>{CSV_SEPARATOR_LABEL[s.value]()}</option>{/each}
+            {#each CSV_SEPARATORS as s (s)}<option value={s}>{CSV_SEPARATOR_LABEL[s]()}</option>{/each}
           </select>
         </label>
         <label class="flex items-center gap-2">
@@ -168,7 +169,7 @@
                   mapping = next
                 }}
               >
-                {#each CSV_TARGETS as t (t.value)}<option value={t.value}>{CSV_TARGET_LABEL[t.value]()}</option>{/each}
+                {#each CSV_TARGETS as t (t)}<option value={t}>{CSV_TARGET_LABEL[t]()}</option>{/each}
               </select>
             </li>
           {/each}

@@ -80,7 +80,7 @@ describe('contacts page seam', () => {
   })
 
   it('a contacts failure comes back to the form with its status; anything else is thrown', async () => {
-    const out = await contactsAction('save', async () => {
+    const out = await contactsAction({ request: new Request('http://test.local/') }, 'save', async () => {
       throw new ContactsError('invalid', 'Give the contact a name.')
     })
     expect(out).toMatchObject({
@@ -93,6 +93,7 @@ describe('contacts page seam', () => {
       },
     })
     const logged = await contactsAction(
+      { request: new Request('http://test.local/') },
       'log',
       async () => Promise.reject(new ContactsError('invalid', 'bad day')),
       'c1',
@@ -102,13 +103,13 @@ describe('contacts page seam', () => {
       data: { action: 'log', id: 'c1', error: 'bad day' },
     })
     await expect(
-      contactsAction('save', async () => Promise.reject(new Error('db down'))),
+      contactsAction({ request: new Request('http://test.local/') }, 'save', async () => Promise.reject(new Error('db down'))),
     ).rejects.toThrow('db down')
   })
 
   it('a contact you cannot see is a 404 page', async () => {
     await expect(
-      contactsLoad(async () => {
+      contactsLoad({ request: new Request('http://test.local/') }, async () => {
         throw new ContactsError('not_found', 'contact not found')
       }),
     ).rejects.toMatchObject({ status: 404, body: { message: 'No such contact' } })

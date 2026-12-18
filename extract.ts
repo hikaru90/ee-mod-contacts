@@ -1,7 +1,8 @@
 import { z } from 'zod'
 import { isLlmNotConfigured, llmHttpStatus, type ChatMessage, type JsonChatInput } from 'eigen-sdk/official'
 import { contactsContext } from './context'
-import { ContactsError } from './errors'
+import { ContactsError, type ContactsMsg } from './errors'
+import { contactsMessages } from './messages'
 import { normaliseTag } from './service'
 import { CHANNEL_TYPES, CONTACT_LIMITS, DESCRIBE_TEXT_MAX, type ContactDraft, type LogDraft } from './types'
 
@@ -52,8 +53,7 @@ function parseLlmJsonPayload(content: string): unknown {
   )
 }
 
-export const NO_PROVIDER_MESSAGE =
-  'The company has no AI provider set up yet, so Contacts can’t read what you said. Fill in the form instead — or the owner sets one up under Settings → AI provider.'
+export const NO_PROVIDER_MESSAGE = contactsMessages.t('contacts_err_extract_no_provider', 'en')
 
 // ── the schema ────────────────────────────────────────────────────────────────
 
@@ -219,20 +219,20 @@ export function parseLogExtractOutput(response: unknown, ctx: { today: string })
 // ── the call ──────────────────────────────────────────────────────────────────
 
 function describedText(value: unknown): string {
-  if (typeof value !== 'string' || value.trim() === '') throw new ContactsError('invalid', 'Say or type something about them first.')
+  if (typeof value !== 'string' || value.trim() === '') throw new ContactsError('invalid', { key: 'contacts_err_describe_empty' })
   const text = value.trim()
   if (text.length > DESCRIBE_TEXT_MAX) {
-    throw new ContactsError('invalid', `That’s more than ${DESCRIBE_TEXT_MAX} characters — keep it to this one person.`)
+    throw new ContactsError('invalid', { key: 'contacts_err_describe_max', params: { max: DESCRIBE_TEXT_MAX } })
   }
   return text
 }
 
 /** A gateway failure as a plain Contacts error; anything that isn't one stays a real failure. */
-function gatewayError(err: unknown, noProvider: string): unknown {
+function gatewayError(err: unknown, noProvider: ContactsMsg): unknown {
   if (isLlmNotConfigured(err)) return new ContactsError('unavailable', noProvider, { cause: err })
   const status = llmHttpStatus(err)
   if (status !== null) {
-    return new ContactsError('upstream', `The company’s AI provider refused the request (HTTP ${status}); try again later.`, {
+    return new ContactsError('upstream', { key: 'contacts_err_ai_refused', params: { status } }, {
       cause: err,
     })
   }
@@ -240,12 +240,12 @@ function gatewayError(err: unknown, noProvider: string): unknown {
 }
 
 /** One Contacts AI call: its cost context and its plain sentences on failure. */
-export type ContactsAiCall = { task: ContactsAiTask; noProvider: string; unreadable: (tries: number, error: string) => string }
+export type ContactsAiCall = { task: ContactsAiTask; noProvider: ContactsMsg; unreadable: (tries: number, error: string) => ContactsMsg }
 
 const EXTRACT_CALL: ContactsAiCall = {
   task: 'contacts.extract',
-  noProvider: NO_PROVIDER_MESSAGE,
-  unreadable: (tries, error) => `The AI’s answer couldn’t be read (${tries} tries: ${error}). Try again, or fill in the form yourself.`,
+  noProvider: { key: 'contacts_err_extract_no_provider' },
+  unreadable: (tries, error) => ({ key: 'contacts_err_extract_unreadable', params: { tries, error } }),
 }
 
 /**

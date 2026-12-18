@@ -1,7 +1,7 @@
 {
   "id": "contacts",
-  "version": "1.2.1",
-  "coreApi": "^1.0.0",
+  "version": "1.3.0",
+  "coreApi": "^1.12.0",
   "mounts": [
     { "prefix": "/m/email/people", "kind": "page" },
     { "prefix": "/api/contacts", "kind": "api" }

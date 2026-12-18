@@ -23,9 +23,10 @@ import {
  * (logged contacts and mail you may read), log a contact, edit,
  * share/unshare and delete. A contact you may not see is a 404.
  */
-export const load = (async ({ locals, params }) => {
+export const load = (async (event) => {
+  const { locals, params } = event
   const actor = personActor(locals.user)
-  return contactsLoad(async () => {
+  return contactsLoad(event, async () => {
     const d = await liveContactsDeps()
     const { timeZoneFor, todayFor } = await import('../../../../../live')
     const [contact, tags, today, timeZone] = await Promise.all([
@@ -44,10 +45,12 @@ export const load = (async ({ locals, params }) => {
 }) satisfies PageServerLoad
 
 export const actions = {
-  save: async ({ locals, params, request }) => {
+  save: async (event) => {
+    const { locals, params, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     return contactsAction(
+      event,
       'save',
       async () => {
         await updateContact(await liveContactsDeps(), actor, params.id, formContactInput(form))
@@ -56,10 +59,12 @@ export const actions = {
       params.id,
     )
   },
-  log: async ({ locals, params, request }) => {
+  log: async (event) => {
+    const { locals, params, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     return contactsAction(
+      event,
       'log',
       async () => {
         await logContact(await liveContactsDeps(), actor, params.id, formLogInput(form))
@@ -68,11 +73,13 @@ export const actions = {
       params.id,
     )
   },
-  share: async ({ locals, params, request }) => {
+  share: async (event) => {
+    const { locals, params, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     const value = form.get('shared')
     return contactsAction(
+      event,
       'share',
       async () => {
         await setShared(
@@ -86,9 +93,11 @@ export const actions = {
       params.id,
     )
   },
-  delete: async ({ locals, params }) => {
+  delete: async (event) => {
+    const { locals, params } = event
     const actor = personActor(locals.user)
     return contactsAction(
+      event,
       'delete',
       async () => {
         await deleteContact(await liveContactsDeps(), actor, params.id)

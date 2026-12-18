@@ -11,9 +11,10 @@ import {
 import { contactTags, createContact, visibilityDefaults } from '../../../../../service'
 
 /** /m/email/people/new: add a person — who sees it starts at your default for new contacts (Contacts settings). */
-export const load = (async ({ locals }) => {
+export const load = (async (event) => {
+  const { locals } = event
   const actor = personActor(locals.user)
-  return contactsLoad(async () => {
+  return contactsLoad(event, async () => {
     const d = await liveContactsDeps()
     const [tags, defaults] = await Promise.all([
       contactTags(d, actor),
@@ -24,10 +25,11 @@ export const load = (async ({ locals }) => {
 }) satisfies PageServerLoad
 
 export const actions = {
-  default: async ({ locals, request }) => {
+  default: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
-    return contactsAction('create', async () => {
+    return contactsAction(event, 'create', async () => {
       const shared = formShared(form)
       const contact = await createContact(
         await liveContactsDeps(),

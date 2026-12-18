@@ -7,5 +7,5 @@ import { contactsExtractResponse } from '../../../../http'
  * Saves nothing. No company AI provider → 503; the provider failing or an
  * unreadable answer (after retries) → 502.
  */
-export const POST: RequestHandler = ({ locals, request }) =>
-  contactsExtractResponse(locals.user, request)
+export const POST: RequestHandler = (event) =>
+  contactsExtractResponse(event.locals.user, event.request, event)

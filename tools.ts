@@ -1,4 +1,5 @@
-import { actsAsMember, authOf, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { actsAsMember, authOf, toolLocale, type ToolContext, type ToolDescriptor } from 'eigen-sdk/official'
+import { ContactsError } from './errors'
 import { z } from 'zod'
 import { contactsContext } from './context'
 import { CONTACTS_MODULE_ID } from './manifest'
@@ -218,7 +219,7 @@ export function createContactsTools(opts: ContactsToolDeps = {}): ToolDescriptor
     return person ? { kind: 'user', userId: person } : { kind: 'agent', id: ctx.principal.id }
   }
 
-  return [
+  return inCallerLanguage([
     {
       name: 'contacts.list',
       module: CONTACTS_MODULE_ID,
@@ -410,5 +411,20 @@ export function createContactsTools(opts: ContactsToolDeps = {}): ToolDescriptor
         })
       },
     },
-  ]
+  ])
+}
+
+/** A refusal (ContactsError) said in the caller's language: a person's own, else the company's. */
+function inCallerLanguage(tools: ToolDescriptor[]): ToolDescriptor[] {
+  return tools.map((tool) => ({
+    ...tool,
+    handler: async (ctx, input) => {
+      try {
+        return await tool.handler(ctx, input)
+      } catch (err) {
+        if (err instanceof ContactsError) throw err.in(await toolLocale(ctx))
+        throw err
+      }
+    },
+  }))
 }

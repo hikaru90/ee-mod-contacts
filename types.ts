@@ -1,3 +1,4 @@
+import type { ContactsMsg } from './errors'
 /**
  * Contacts' vocabulary, shared by client and server (pure — no server imports).
  * Channel types are the values the service accepts (migration 0124 stores
@@ -56,31 +57,12 @@ export const FOLLOW_UP_WINDOW_DAYS = 14
 export const PIPELINE_STAGES = ['next', 'waiting', 'keep_in_touch', 'inbox'] as const
 export type PipelineStage = (typeof PIPELINE_STAGES)[number]
 
-export const STAGE_INFO: Record<PipelineStage, { label: string; gtd: string; hint: string; dateLabel: string }> = {
-  next: {
-    label: 'Our move',
-    gtd: 'Next actions',
-    hint: 'The ball is in our court: each one has a concrete next step and someone on our side who does it.',
-    dateLabel: 'Due',
-  },
-  waiting: {
-    label: 'Waiting for a reply',
-    gtd: 'Waiting for',
-    hint: 'We wrote; they answer next. Chase the ones that have waited too long.',
-    dateLabel: 'Chase on',
-  },
-  keep_in_touch: {
-    label: 'Keep in the loop',
-    gtd: 'Tickler',
-    hint: 'Nothing open right now — check in with them on the tickler day.',
-    dateLabel: 'Check in on',
-  },
-  inbox: {
-    label: 'Not contacted yet',
-    gtd: 'Inbox',
-    hint: 'Not processed yet: decide the first step and who does it, then move them on.',
-    dateLabel: 'Due',
-  },
+/** The lists' names in the English the agent's prompt uses (ui/labels.ts names them for people). */
+export const STAGE_PROMPT_NAME: Record<PipelineStage, string> = {
+  next: 'Our move',
+  waiting: 'Waiting for a reply',
+  keep_in_touch: 'Keep in the loop',
+  inbox: 'Not contacted yet',
 }
 
 /** How we are in touch with someone (the pipeline's "via"). */
@@ -402,6 +384,6 @@ export type ImportPreviewRow =
       /** The contact you already see with that email, or null when an earlier row of the file has it. */
       existing: { id: string; name: string } | null
     }
-  | { index: number; status: 'invalid'; name: string; error: string }
+  | { index: number; status: 'invalid'; name: string; error: string; message?: ContactsMsg }
 
 export type ImportPreview = { rows: ImportPreviewRow[]; counts: { new: number; duplicate: number; invalid: number } }

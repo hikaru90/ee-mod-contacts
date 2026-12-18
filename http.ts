@@ -1,7 +1,8 @@
 import type { NextUpPorts } from './next-up'
 import type { Actor, ContactInput, ContactsDeps } from './service'
 import { error, fail, json, redirect } from '@sveltejs/kit'
-import { pageHost, type PageReportContext } from 'eigen-sdk/official'
+import { pageHost, readerLocale, type Locale, type PageReportContext, type ReaderRequestEvent } from 'eigen-sdk/official'
+import { contactsMessages } from './messages'
 import { ContactsError, ERROR_STATUS } from './errors'
 import { contactTags, makeContactsPrivate, shareContacts } from './service'
 import { EXTRACT_MODES } from './types'
@@ -33,7 +34,7 @@ export function formContactInput(form: FormData): ContactInput {
   const types = form.getAll('channelType')
   const values = form.getAll('channelValue')
   if (types.length !== values.length)
-    throw new ContactsError('invalid', 'Every channel needs a type and a value.')
+    throw new ContactsError('invalid', { key: 'contacts_err_channel_needs_type' })
   const channels = types
     .map((type, i) => ({ type, value: values[i] }))
     // The editor always offers one empty row: a row with no value is not a channel.
@@ -65,7 +66,7 @@ export function formShared(form: FormData): boolean | undefined {
   const v = text(form, 'visibility')
   if (v === 'team') return true
   if (v === 'private') return false
-  throw new ContactsError('invalid', 'Who sees it is either private or the whole team.')
+  throw new ContactsError('invalid', { key: 'contacts_err_visibility_choice' })
 }
 
 /** The "Log a contact" form ("Where they are now" only when the form asks it; blank = leave as it is). */
@@ -109,10 +110,10 @@ const errorReport = (err: unknown, ctx: PageReportContext) => pageHost().errorRe
  * The one error shape (the core's AgentReport) for a ContactsError: its own
  * sentence for the person, the agent half with its code and status.
  */
-export function contactsErrorReport(err: ContactsError, attempted: string) {
+export function contactsErrorReport(err: ContactsError, attempted: string, locale: Locale) {
   return errorReport(err, {
     attempted,
-    plain: () => err.message,
+    plain: () => err.say(locale),
     nextSteps: [
       `The contacts service (modules/contacts/) refused with ContactsError code "${err.code}" (HTTP ${ERROR_STATUS[err.code]}).`,
     ],
@@ -126,6 +127,7 @@ function unexpectedReport(err: unknown, attempted: string) {
 
 /** A form action: a ContactsError comes back to the form as `{ action, id, error, agent }` with its status. */
 export async function contactsAction<T>(
+  reader: ReaderRequestEvent,
   action: string,
   run: () => Promise<T>,
   id: string | null = null,
@@ -140,6 +142,7 @@ export async function contactsAction<T>(
         ...contactsErrorReport(
           err,
           `The contacts form “${action}”${id ? ` on contact ${id}` : ''} (/m/email/people)`,
+          await readerLocale(reader),
         ),
       })
     throw err
@@ -155,8 +158,9 @@ export async function contactsAction<T>(
 export async function contactsExtractResponse(
   user: { id: string } | null | undefined,
   request: Request,
+  reader: ReaderRequestEvent,
 ): Promise<Response> {
-  if (!user) return json({ error: 'sign in first' }, { status: 401 })
+  if (!user) return json({ error: contactsMessages.t('contacts_err_sign_in', await readerLocale(reader)) }, { status: 401 })
   try {
     let body: unknown
     try {
@@ -187,7 +191,7 @@ export async function contactsExtractResponse(
       'Reading a free description into the contact form with AI (POST /api/contacts/extract)'
     if (err instanceof ContactsError)
       return json(
-        { ...contactsErrorReport(err, attempted), code: err.code },
+        { ...contactsErrorReport(err, attempted, await readerLocale(reader)), code: err.code },
         { status: ERROR_STATUS[err.code] },
       )
     console.error('[contacts.extract] request failed', err)
@@ -217,9 +221,10 @@ const liveNextUpWiring: NextUpWiring = {
 export async function contactsNextUpResponse(
   user: { id: string } | null | undefined,
   opts: { refresh: boolean },
+  reader: ReaderRequestEvent,
   wiring: NextUpWiring = liveNextUpWiring,
 ): Promise<Response> {
-  if (!user) return json({ error: 'sign in first' }, { status: 401 })
+  if (!user) return json({ error: contactsMessages.t('contacts_err_sign_in', await readerLocale(reader)) }, { status: 401 })
   try {
     const actor = personActor(user)
     const { nextUp } = await import('./next-up')
@@ -233,7 +238,7 @@ export async function contactsNextUpResponse(
     const attempted = 'Picking who to contact next (/api/contacts/next-up)'
     if (err instanceof ContactsError)
       return json(
-        { ...contactsErrorReport(err, attempted), code: err.code },
+        { ...contactsErrorReport(err, attempted, await readerLocale(reader)), code: err.code },
         { status: ERROR_STATUS[err.code] },
       )
     console.error('[contacts.next-up] request failed', err)
@@ -242,15 +247,17 @@ export async function contactsNextUpResponse(
 }
 
 /** A page load: not found (or not yours to see) is a 404, a bad filter a 400. */
-export async function contactsLoad<T>(run: () => Promise<T>): Promise<T> {
+export async function contactsLoad<T>(reader: ReaderRequestEvent, run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (err) {
-    if (err instanceof ContactsError)
+    if (err instanceof ContactsError) {
+      const locale = await readerLocale(reader)
       error(ERROR_STATUS[err.code], {
-        message: err.code === 'not_found' ? 'No such contact' : err.message,
-        agent: contactsErrorReport(err, 'Opening a contacts page (/m/email/people)').agent,
+        message: err.code === 'not_found' ? contactsMessages.t('contacts_err_no_such_contact', locale) : err.say(locale),
+        agent: contactsErrorReport(err, 'Opening a contacts page (/m/email/people)', locale).agent,
       })
+    }
     throw err
   }
 }
@@ -265,9 +272,10 @@ export async function contactsLoad<T>(run: () => Promise<T>): Promise<T> {
 export async function contactsSharingResponse(
   user: { id: string } | null | undefined,
   request: Request,
+  reader: ReaderRequestEvent,
   deps: () => Promise<ContactsDeps> = liveContactsDeps,
 ): Promise<Response> {
-  if (!user) return json({ error: 'sign in first' }, { status: 401 })
+  if (!user) return json({ error: contactsMessages.t('contacts_err_sign_in', await readerLocale(reader)) }, { status: 401 })
   try {
     let body: unknown
     try {
@@ -288,7 +296,7 @@ export async function contactsSharingResponse(
     const attempted = 'Sharing contacts or making them private (POST /api/contacts/sharing)'
     if (err instanceof ContactsError)
       return json(
-        { ...contactsErrorReport(err, attempted), code: err.code },
+        { ...contactsErrorReport(err, attempted, await readerLocale(reader)), code: err.code },
         { status: ERROR_STATUS[err.code] },
       )
     console.error('[contacts.sharing] request failed', err)

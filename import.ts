@@ -1,4 +1,6 @@
 import type { Channel, ChannelType, ImportCandidate } from './types'
+import { ContactsError, type ContactsMsg } from './errors'
+import type { ContactsMessageKey } from './messages'
 
 /**
  * Reading contacts from a file (Contribute b8a87a25, import) — pure, runs in
@@ -152,27 +154,23 @@ export function parseVcards(file: string): ImportCandidate[] {
     const line = parseLine(raw)
     if (!line) continue
     if (line.name === 'BEGIN' && line.value.trim().toUpperCase() === 'VCARD') {
-      if (current) throw new Error('A card starts before the previous one ends (END:VCARD missing).')
+      if (current) throw new ContactsError('invalid', { key: 'contacts_err_vcard_unclosed_before' })
       current = []
     } else if (line.name === 'END' && line.value.trim().toUpperCase() === 'VCARD') {
-      if (!current) throw new Error('END:VCARD without BEGIN:VCARD.')
+      if (!current) throw new ContactsError('invalid', { key: 'contacts_err_vcard_end_without_begin' })
       cards.push(cardToCandidate(current))
       current = null
     } else if (current) current.push(line)
   }
-  if (current) throw new Error('The last card is not closed (END:VCARD missing).')
-  if (cards.length === 0) throw new Error('This file holds no vCard (no BEGIN:VCARD … END:VCARD).')
+  if (current) throw new ContactsError('invalid', { key: 'contacts_err_vcard_last_unclosed' })
+  if (cards.length === 0) throw new ContactsError('invalid', { key: 'contacts_err_vcard_none' })
   return cards
 }
 
 // ── CSV ───────────────────────────────────────────────────────────────────────
 
-export const CSV_SEPARATORS = [
-  { value: ',', label: 'Comma (,)' },
-  { value: ';', label: 'Semicolon (;)' },
-  { value: '\t', label: 'Tab' },
-] as const
-export type CsvSeparator = (typeof CSV_SEPARATORS)[number]['value']
+export const CSV_SEPARATORS = [',', ';', '\t'] as const
+export type CsvSeparator = (typeof CSV_SEPARATORS)[number]
 
 /** RFC 4180 rows (quotes, doubled quotes, line breaks inside quotes); empty lines are skipped. */
 export function parseCsv(file: string, separator: CsvSeparator): string[][] {
@@ -211,43 +209,43 @@ export function parseCsv(file: string, separator: CsvSeparator): string[][] {
     } else field += ch
     i++
   }
-  if (quoted) throw new Error('A quote (") is opened and never closed.')
+  if (quoted) throw new ContactsError('invalid', { key: 'contacts_err_csv_quote' })
   if (field !== '' || row.length > 0) endRow()
   return rows
 }
 
 /** What a CSV column can be. "ignore" leaves it out. */
 export const CSV_TARGETS = [
-  { value: 'ignore', label: 'Don’t import' },
-  { value: 'name', label: 'Full name' },
-  { value: 'firstName', label: 'First name' },
-  { value: 'lastName', label: 'Last name' },
-  { value: 'organisation', label: 'Organisation' },
-  { value: 'title', label: 'Role or title' },
-  { value: 'email', label: 'Email' },
-  { value: 'phone', label: 'Phone' },
-  { value: 'linkedin', label: 'LinkedIn' },
-  { value: 'website', label: 'Website' },
-  { value: 'other', label: 'Other way to reach them' },
-  { value: 'metHow', label: 'Where or how you met' },
-  { value: 'whyRelevant', label: 'Why they matter' },
-  { value: 'tags', label: 'Tags (separated by , or ;)' },
+  'ignore', 'name', 'firstName', 'lastName', 'organisation', 'title', 'email', 'phone',
+  'linkedin', 'website', 'other', 'metHow', 'whyRelevant', 'tags',
 ] as const
-export type CsvTarget = (typeof CSV_TARGETS)[number]['value']
+export type CsvTarget = (typeof CSV_TARGETS)[number]
 
 /** Targets a single column can be (the rest — channels, tags — may come from several). */
-const SINGLE: readonly CsvTarget[] = ['name', 'firstName', 'lastName', 'organisation', 'title', 'metHow', 'whyRelevant']
+const SINGLE = ['name', 'firstName', 'lastName', 'organisation', 'title', 'metHow', 'whyRelevant'] as const satisfies readonly CsvTarget[]
 const CHANNEL_TARGETS: readonly CsvTarget[] = ['email', 'phone', 'linkedin', 'website', 'other']
-const labelOf = (t: CsvTarget) => CSV_TARGETS.find((x) => x.value === t)!.label
+/** A catalog key (named apart: a `title:` property reads as visible text to check:i18n). */
+const TITLE_KEY: ContactsMessageKey = 'contacts_field_title'
+
+/** How a single-column target is named in a sentence (the import page's own words). */
+const SINGLE_NAME: Record<(typeof SINGLE)[number], ContactsMessageKey> = {
+  name: 'contacts_csv_full_name',
+  firstName: 'contacts_csv_first_name',
+  lastName: 'contacts_csv_last_name',
+  organisation: 'contacts_field_organisation',
+  title: TITLE_KEY,
+  metHow: 'contacts_field_met_how',
+  whyRelevant: 'contacts_field_why_relevant',
+}
 
 /** What is wrong with a mapping, in plain words (none = it can be read). */
-export function checkMapping(mapping: readonly CsvTarget[]): string[] {
-  const problems: string[] = []
+export function checkMapping(mapping: readonly CsvTarget[]): ContactsMsg[] {
+  const problems: ContactsMsg[] = []
   if (!mapping.some((t) => t === 'name' || t === 'firstName' || t === 'lastName')) {
-    problems.push('Pick the column with the name (or the first and last name).')
+    problems.push({ key: 'contacts_err_csv_pick_name' })
   }
   for (const t of SINGLE) {
-    if (mapping.filter((m) => m === t).length > 1) problems.push(`Only one column can be ${labelOf(t)}.`)
+    if (mapping.filter((m) => m === t).length > 1) problems.push({ key: 'contacts_err_csv_one_column', params: { target: { key: SINGLE_NAME[t] } } })
   }
   return problems
 }
@@ -258,9 +256,9 @@ export const columnCount = (rows: readonly string[][]) => rows.reduce((n, r) => 
 /** The rows as contacts, as the person mapped them. A mapping that doesn't fit fails loud. */
 export function csvCandidates(rows: readonly string[][], mapping: readonly CsvTarget[], opts: { headerRow: boolean }): ImportCandidate[] {
   const columns = columnCount(rows)
-  if (mapping.length !== columns) throw new Error(`The file has ${columns} columns; say for each one what it holds.`)
+  if (mapping.length !== columns) throw new ContactsError('invalid', { key: 'contacts_err_csv_columns', params: { columns } })
   const problems = checkMapping(mapping)
-  if (problems.length > 0) throw new Error(problems.join(' '))
+  if (problems.length > 0) throw new ContactsError('invalid', problems[0]!)
   const body = opts.headerRow ? rows.slice(1) : rows
   return body.map((row) => {
     const cell = (i: number) => (row[i] ?? '').trim()

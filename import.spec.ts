@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { checkMapping, csvCandidates, parseCsv, parseVcards } from './import'
+import { sayMsg } from './errors'
 
 /**
  * Reading contacts from files (pure, runs in the browser). vCard is a
@@ -159,8 +160,8 @@ describe('the CSV column mapping (the person’s choice)', () => {
   })
 
   it('says what is missing or doubled before anything is read', () => {
-    expect(checkMapping(['ignore', 'email'])).toEqual(['Pick the column with the name (or the first and last name).'])
-    expect(checkMapping(['name', 'organisation', 'organisation'])).toEqual(['Only one column can be Organisation.'])
+    expect(checkMapping(['ignore', 'email']).map((p) => sayMsg(p, 'en'))).toEqual(['Pick the column with the name (or the first and last name).'])
+    expect(checkMapping(['name', 'organisation', 'organisation']).map((p) => sayMsg(p, 'en'))).toEqual(['Only one column can be Organisation.'])
     expect(checkMapping(['firstName', 'email', 'email', 'tags', 'tags'])).toEqual([])
     expect(() => csvCandidates(rows, Array(8).fill('ignore'), { headerRow: true })).toThrow(/name/)
     expect(() => csvCandidates(rows, ['name'], { headerRow: true })).toThrow(/8 columns/)

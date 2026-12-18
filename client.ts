@@ -1,5 +1,9 @@
 import type { DraftFor, ExtractMode, NextUp, ShareTargets, SharingResult } from './types'
-import { shownErrorOf, type AgentReport } from 'eigen-sdk/official/ui'
+import { shownErrorOf, uiLocale, type AgentReport } from 'eigen-sdk/official/ui'
+import { sayMsg, type ContactsMsg } from './errors'
+
+/** A sentence in the page's language. */
+const say = (msg: ContactsMsg) => sayMsg(msg, uiLocale())
 
 /**
  * A contacts request the server refused: the plain sentence (`message`) and,
@@ -39,11 +43,11 @@ export const readDescription: ReadDescription = async (mode, text) => {
   try {
     body = JSON.parse(raw) as { draft?: unknown; error?: unknown }
   } catch {
-    throw new Error(`Contacts couldn’t read that (HTTP ${res.status}).`)
+    throw new Error(say({ key: 'contacts_err_client_read', params: { status: res.status } }))
   }
-  if (!res.ok) throw refused(body, `Contacts couldn’t read that (HTTP ${res.status}).`)
+  if (!res.ok) throw refused(body, say({ key: 'contacts_err_client_read', params: { status: res.status } }))
   if (!body?.draft || typeof body.draft !== 'object')
-    throw new Error('Contacts answered without a draft.')
+    throw new Error(say({ key: 'contacts_err_client_no_draft' }))
   return body.draft as DraftFor<typeof mode>
 }
 
@@ -73,7 +77,7 @@ export const loadNextUp: LoadNextUp = async (refresh) => {
     }
   }
   if (!res.ok) {
-    const why = refused(body, `Couldn’t load suggestions (HTTP ${res.status}).`)
+    const why = refused(body, say({ key: 'contacts_err_client_next_up', params: { status: res.status } }))
     return {
       ok: false,
       unavailable: body?.code === 'unavailable',
@@ -107,10 +111,10 @@ export const changeSharing: ChangeSharing = async (request) => {
   try {
     body = JSON.parse(raw) as Partial<SharingResult> & { error?: unknown }
   } catch {
-    throw new Error(`Couldn’t change who sees them (HTTP ${res.status}).`)
+    throw new Error(say({ key: 'contacts_err_client_sharing', params: { status: res.status } }))
   }
-  if (!res.ok) throw refused(body, `Couldn’t change who sees them (HTTP ${res.status}).`)
+  if (!res.ok) throw refused(body, say({ key: 'contacts_err_client_sharing', params: { status: res.status } }))
   if (!Array.isArray(body?.changed) || !Array.isArray(body?.skipped))
-    throw new Error('Contacts answered without a result.')
+    throw new Error(say({ key: 'contacts_err_client_no_result' }))
   return { changed: body.changed, skipped: body.skipped }
 }

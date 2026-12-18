@@ -7,7 +7,7 @@ import { contactsNextUpResponse } from '../../../../http'
  * POST asks the AI again ("Suggest again"). No company AI provider → 503; the
  * provider failing or an unreadable answer (after retries) → 502.
  */
-export const GET: RequestHandler = ({ locals }) =>
-  contactsNextUpResponse(locals.user, { refresh: false })
-export const POST: RequestHandler = ({ locals }) =>
-  contactsNextUpResponse(locals.user, { refresh: true })
+export const GET: RequestHandler = (event) =>
+  contactsNextUpResponse(event.locals.user, { refresh: false }, event)
+export const POST: RequestHandler = (event) =>
+  contactsNextUpResponse(event.locals.user, { refresh: true }, event)

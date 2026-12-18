@@ -13,7 +13,7 @@ import type {
 } from './store'
 import { randomUUID } from 'node:crypto'
 import type { MailWithItem, MemberRole } from 'eigen-sdk/official'
-import { ContactsError, ContactsSyncNotFound } from './errors'
+import { ContactsError, ContactsSyncNotFound, type ContactsMsg } from './errors'
 import {
   CHANNEL_TYPES,
   CONTACT_LIMITS,
@@ -148,36 +148,36 @@ const newId = (d: ContactsDeps) => (d.newId ? d.newId() : randomUUID())
 // ── boundary parsing (fail loud with the constraint) ──────────────────────────
 
 function parseName(value: unknown): string {
-  if (typeof value !== 'string' || value.trim() === '') throw new ContactsError('invalid', 'Give the contact a name.')
+  if (typeof value !== 'string' || value.trim() === '') throw new ContactsError('invalid', { key: 'contacts_err_name_required' })
   const name = value.trim()
-  if (name.length > CONTACT_LIMITS.name) throw new ContactsError('invalid', `A name can be at most ${CONTACT_LIMITS.name} characters.`)
+  if (name.length > CONTACT_LIMITS.name) throw new ContactsError('invalid', { key: 'contacts_err_name_max', params: { max: CONTACT_LIMITS.name } })
   return name
 }
 
 /** Optional text: undefined = not sent, null or blank = clear it. */
-function optionalText(value: unknown, label: string, max: number): string | null | undefined {
+function optionalText(value: unknown, label: ContactsMsg, max: number): string | null | undefined {
   if (value === undefined) return undefined
   if (value === null) return null
-  if (typeof value !== 'string') throw new ContactsError('invalid', `${label} must be text`)
+  if (typeof value !== 'string') throw new ContactsError('invalid', { key: 'contacts_err_text_type', params: { label } })
   const text = value.trim()
   if (text === '') return null
-  if (text.length > max) throw new ContactsError('invalid', `${label} can be at most ${max} characters.`)
+  if (text.length > max) throw new ContactsError('invalid', { key: 'contacts_err_text_max', params: { label, max } })
   return text
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 
 /** A day (`YYYY-MM-DD`): undefined = not sent, null or blank = clear it. */
-function optionalDay(value: unknown, label: string): string | null | undefined {
+function optionalDay(value: unknown, label: ContactsMsg): string | null | undefined {
   if (value === undefined) return undefined
   if (value === null || value === '') return null
   if (typeof value === 'string' && DAY.test(value) && new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value) return value
-  throw new ContactsError('invalid', `${label} must be a date (YYYY-MM-DD), got ${JSON.stringify(value)}`)
+  throw new ContactsError('invalid', { key: 'contacts_err_date_format', params: { label, got: JSON.stringify(value) } })
 }
 
-function requiredDay(value: unknown, label: string): string {
+function requiredDay(value: unknown, label: ContactsMsg): string {
   const day = optionalDay(value, label)
-  if (!day) throw new ContactsError('invalid', `Say which day: ${label} must be a date (YYYY-MM-DD).`)
+  if (!day) throw new ContactsError('invalid', { key: 'contacts_err_day_required', params: { label } })
   return day
 }
 
@@ -204,18 +204,18 @@ function optionalOwner(value: unknown): string | null | undefined {
 
 function parseChannels(value: unknown): Channel[] {
   if (!Array.isArray(value)) throw new ContactsError('invalid', 'channels must be a list of {type, value}')
-  if (value.length > CONTACT_LIMITS.channels) throw new ContactsError('invalid', `At most ${CONTACT_LIMITS.channels} channels per contact.`)
+  if (value.length > CONTACT_LIMITS.channels) throw new ContactsError('invalid', { key: 'contacts_err_channels_max', params: { max: CONTACT_LIMITS.channels } })
   return value.map((raw: unknown) => {
     const c = (raw ?? {}) as { type?: unknown; value?: unknown }
     if (typeof c.type !== 'string' || !(CHANNEL_TYPES as readonly string[]).includes(c.type)) {
       throw new ContactsError('invalid', `unknown channel type ${JSON.stringify(c.type ?? null)} (use ${CHANNEL_TYPES.join(', ')})`)
     }
     if (typeof c.value !== 'string' || c.value.trim() === '') {
-      throw new ContactsError('invalid', 'Every channel needs a value: an address, a number or a link.')
+      throw new ContactsError('invalid', { key: 'contacts_err_channel_value_required' })
     }
     const v = c.value.trim()
     if (v.length > CONTACT_LIMITS.channelValue) {
-      throw new ContactsError('invalid', `A channel value can be at most ${CONTACT_LIMITS.channelValue} characters.`)
+      throw new ContactsError('invalid', { key: 'contacts_err_channel_value_max', params: { max: CONTACT_LIMITS.channelValue } })
     }
     return { type: c.type as ChannelType, value: v }
   })
@@ -223,17 +223,17 @@ function parseChannels(value: unknown): Channel[] {
 
 /** One tag as stored: trimmed, single spaces, lower case (so "Investor" and "investor" are one tag). */
 export function normaliseTag(value: unknown): string {
-  if (typeof value !== 'string') throw new ContactsError('invalid', 'A tag must be text.')
+  if (typeof value !== 'string') throw new ContactsError('invalid', { key: 'contacts_err_tag_text' })
   const tag = value.trim().replace(/\s+/g, ' ').toLowerCase()
-  if (tag === '') throw new ContactsError('invalid', 'A tag can’t be empty.')
-  if (tag.length > CONTACT_LIMITS.tag) throw new ContactsError('invalid', `A tag can be at most ${CONTACT_LIMITS.tag} characters.`)
+  if (tag === '') throw new ContactsError('invalid', { key: 'contacts_err_tag_empty' })
+  if (tag.length > CONTACT_LIMITS.tag) throw new ContactsError('invalid', { key: 'contacts_err_tag_max', params: { max: CONTACT_LIMITS.tag } })
   return tag
 }
 
 function parseTags(value: unknown): string[] {
   if (!Array.isArray(value)) throw new ContactsError('invalid', 'tags must be a list of words')
   const tags = [...new Set(value.map(normaliseTag))]
-  if (tags.length > CONTACT_LIMITS.tags) throw new ContactsError('invalid', `At most ${CONTACT_LIMITS.tags} tags per contact.`)
+  if (tags.length > CONTACT_LIMITS.tags) throw new ContactsError('invalid', { key: 'contacts_err_tags_max', params: { max: CONTACT_LIMITS.tags } })
   return tags
 }
 
@@ -250,30 +250,30 @@ export function parseId(value: unknown): string {
 function parseFields(input: ContactInput): Omit<ContactPatch, 'updatedAt' | 'shared'> {
   const out: Omit<ContactPatch, 'updatedAt' | 'shared'> = {}
   if (input.name !== undefined) out.name = parseName(input.name)
-  const organisation = optionalText(input.organisation, 'An organisation', CONTACT_LIMITS.organisation)
+  const organisation = optionalText(input.organisation, { key: 'contacts_err_label_organisation' }, CONTACT_LIMITS.organisation)
   if (organisation !== undefined) out.organisation = organisation
-  const title = optionalText(input.title, 'A role or title', CONTACT_LIMITS.title)
+  const title = optionalText(input.title, { key: 'contacts_err_label_title' }, CONTACT_LIMITS.title)
   if (title !== undefined) out.title = title
   if (input.channels !== undefined) out.channels = input.channels === null ? [] : parseChannels(input.channels)
-  const metHow = optionalText(input.metHow, 'Where you met', CONTACT_LIMITS.metHow)
+  const metHow = optionalText(input.metHow, { key: 'contacts_err_label_met_how' }, CONTACT_LIMITS.metHow)
   if (metHow !== undefined) out.metHow = metHow
-  const whyRelevant = optionalText(input.whyRelevant, 'Why they matter', CONTACT_LIMITS.whyRelevant)
+  const whyRelevant = optionalText(input.whyRelevant, { key: 'contacts_err_label_why_relevant' }, CONTACT_LIMITS.whyRelevant)
   if (whyRelevant !== undefined) out.whyRelevant = whyRelevant
   if (input.tags !== undefined) out.tags = input.tags === null ? [] : parseTags(input.tags)
-  const lastContactedOn = optionalDay(input.lastContactedOn, 'Last contacted')
+  const lastContactedOn = optionalDay(input.lastContactedOn, { key: 'contacts_err_label_last_contacted' })
   if (lastContactedOn !== undefined) out.lastContactedOn = lastContactedOn
-  const nextFollowUpOn = optionalDay(input.nextFollowUpOn, 'Next follow-up')
+  const nextFollowUpOn = optionalDay(input.nextFollowUpOn, { key: 'contacts_err_label_next_follow_up' })
   if (nextFollowUpOn !== undefined) out.nextFollowUpOn = nextFollowUpOn
-  const nextStep = optionalText(input.nextStep, 'A next step', CONTACT_LIMITS.nextStep)
+  const nextStep = optionalText(input.nextStep, { key: 'contacts_err_label_next_step' }, CONTACT_LIMITS.nextStep)
   if (nextStep !== undefined) out.nextStep = nextStep
   if (input.stage !== undefined) out.stage = parseStage(input.stage)
   const ownerId = optionalOwner(input.ownerId)
   if (ownerId !== undefined) out.ownerId = ownerId
   const via = optionalVia(input.via)
   if (via !== undefined) out.via = via
-  const latestStatus = optionalText(input.latestStatus, 'A latest status', CONTACT_LIMITS.latestStatus)
+  const latestStatus = optionalText(input.latestStatus, { key: 'contacts_err_label_latest_status' }, CONTACT_LIMITS.latestStatus)
   if (latestStatus !== undefined) out.latestStatus = latestStatus
-  const waitingSince = optionalDay(input.waitingSince, 'Waiting since')
+  const waitingSince = optionalDay(input.waitingSince, { key: 'contacts_err_label_waiting_since' })
   if (waitingSince !== undefined) out.waitingSince = waitingSince
   return out
 }
@@ -282,7 +282,7 @@ function parseFields(input: ContactInput): Omit<ContactPatch, 'updatedAt' | 'sha
 async function checkOwner(d: ContactsDeps, ownerId: string | null | undefined): Promise<void> {
   if (ownerId === undefined || ownerId === null) return
   if (!(await d.roleOf(ownerId))) {
-    throw new ContactsError('invalid', `${JSON.stringify(ownerId)} is not in the company, so they can’t hold a contact.`)
+    throw new ContactsError('invalid', { key: 'contacts_err_owner_not_member', params: { owner: JSON.stringify(ownerId) } })
   }
 }
 
@@ -298,19 +298,19 @@ function resolveStage(
 ): { stage: PipelineStage; waitingSince: string | null } {
   const stage = fields.stage ?? current.stage
   if (stage !== 'waiting') {
-    if (fields.waitingSince) throw new ContactsError('invalid', 'Only a contact you are waiting on has a “waiting since” day.')
+    if (fields.waitingSince) throw new ContactsError('invalid', { key: 'contacts_err_waiting_since_only' })
     return { stage, waitingSince: null }
   }
-  if (fields.waitingSince === null) throw new ContactsError('invalid', 'Waiting for a reply needs the day the wait began.')
+  if (fields.waitingSince === null) throw new ContactsError('invalid', { key: 'contacts_err_waiting_needs_day' })
   const waitingSince = fields.waitingSince ?? (current.stage === 'waiting' ? current.waitingSince : null) ?? today ?? null
   if (waitingSince === null) {
-    throw new ContactsError('invalid', 'Say since when you are waiting for their reply (waitingSince, YYYY-MM-DD).')
+    throw new ContactsError('invalid', { key: 'contacts_err_waiting_say_since' })
   }
   return { stage, waitingSince }
 }
 
 /** `today` as callers pass it: a day, or absent. */
-const optionalToday = (value: unknown) => (value === undefined ? undefined : requiredDay(value, 'today'))
+const optionalToday = (value: unknown) => (value === undefined ? undefined : requiredDay(value, { key: 'contacts_err_label_today' }))
 
 // ── who is looking ────────────────────────────────────────────────────────────
 
@@ -320,7 +320,7 @@ type Viewer = { principalId: string; userId: string | null; all: boolean }
 async function viewerOf(d: ContactsDeps, actor: Actor): Promise<Viewer> {
   if (actor.kind === 'agent') return { principalId: actor.id, userId: null, all: true }
   const role = await d.roleOf(actor.userId)
-  if (!role) throw new ContactsError('forbidden', 'Only people in the company use Contacts.')
+  if (!role) throw new ContactsError('forbidden', { key: 'contacts_err_members_only' })
   return { principalId: actor.userId, userId: actor.userId, all: role === 'owner' || role === 'admin' }
 }
 
@@ -410,7 +410,7 @@ const scopeOf = (v: Viewer): ContactScope => (v.all || v.userId === null ? { kin
 async function visibleRow(d: ContactsDeps, v: Viewer, rawId: unknown): Promise<ContactRow> {
   const id = parseId(rawId)
   const [row] = await d.store.list(scopeOf(v), { ids: [id] })
-  if (!row) throw new ContactsError('not_found', 'contact not found')
+  if (!row) throw new ContactsError('not_found', { key: 'contacts_err_not_found' })
   return row
 }
 
@@ -421,7 +421,7 @@ async function dtos(d: ContactsDeps, v: Viewer, rows: readonly ContactRow[]): Pr
 
 async function view(d: ContactsDeps, v: Viewer, id: string): Promise<ContactDto> {
   const row = await d.store.get(id)
-  if (!row) throw new ContactsError('not_found', 'contact not found')
+  if (!row) throw new ContactsError('not_found', { key: 'contacts_err_not_found' })
   return (await dtos(d, v, [row]))[0]!
 }
 
@@ -474,7 +474,7 @@ function addDays(day: string, days: number): string {
  * the agent on its own gets every one.
  */
 export async function followUps(d: ContactsDeps, actor: Actor, rawToday: unknown): Promise<FollowUpDto[]> {
-  const today = requiredDay(rawToday, 'today')
+  const today = requiredDay(rawToday, { key: 'contacts_err_label_today' })
   const v = await viewerOf(d, actor)
   const scope: ContactScope = v.userId === null ? { kind: 'all' } : { kind: 'person', userId: v.userId }
   const rows = await d.store.followUps(scope, addDays(today, FOLLOW_UP_WINDOW_DAYS))
@@ -509,7 +509,7 @@ function bySoonest(day: (i: PipelineItem) => string | null) {
  * with no next step written down, and whatever is still in the inbox.
  */
 export async function pipeline(d: ContactsDeps, actor: Actor, rawToday: unknown): Promise<Pipeline> {
-  const today = requiredDay(rawToday, 'today')
+  const today = requiredDay(rawToday, { key: 'contacts_err_label_today' })
   const v = await viewerOf(d, actor)
   const rows = await d.store.list(scopeOf(v), {})
   const ctx = await dtoContext(d, v, rows)
@@ -570,7 +570,7 @@ export async function createContact(
   await checkOwner(d, fields.ownerId)
   const placed = resolveStage({ stage: 'inbox', waitingSince: null }, fields, optionalToday(opts.today))
   if (opts.shared !== undefined && typeof opts.shared !== 'boolean') throw new ContactsError('invalid', 'shared must be true or false')
-  if (opts.shared === true && v.userId === null) throw new ContactsError('forbidden', 'Only a person shares a contact with the company.')
+  if (opts.shared === true && v.userId === null) throw new ContactsError('forbidden', { key: 'contacts_err_share_person_only' })
   const shared = opts.shared ?? (await defaultsOf(d, v)).effective === 'team'
   const at = now(d)
   const row: ContactRow = {
@@ -612,7 +612,7 @@ export async function updateContact(
   const v = await viewerOf(d, actor)
   const row = await visibleRow(d, v, rawId)
   const fields = parseFields(input)
-  if (FIELDS.every((f) => !(f in fields))) throw new ContactsError('invalid', 'Nothing to change.')
+  if (FIELDS.every((f) => !(f in fields))) throw new ContactsError('invalid', { key: 'contacts_err_nothing_to_change' })
   await checkOwner(d, fields.ownerId)
   const placed = resolveStage(row, fields, optionalToday(opts.today))
   // The wait's day follows the stage: recorded as a change only when it does change.
@@ -644,16 +644,16 @@ export async function logContact(
 ): Promise<ContactDto> {
   const v = await viewerOf(d, actor)
   const row = await visibleRow(d, v, rawId)
-  const on = requiredDay(input.on, 'the day you were in touch')
-  const note = optionalText(input.note, 'How it went', CONTACT_LIMITS.logNote) ?? null
-  const nextFollowUpOn = optionalDay(input.nextFollowUpOn, 'Next follow-up') ?? null
-  const nextStep = optionalText(input.nextStep, 'A next step', CONTACT_LIMITS.nextStep) ?? null
+  const on = requiredDay(input.on, { key: 'contacts_err_label_on' })
+  const note = optionalText(input.note, { key: 'contacts_err_label_note' }, CONTACT_LIMITS.logNote) ?? null
+  const nextFollowUpOn = optionalDay(input.nextFollowUpOn, { key: 'contacts_err_label_next_follow_up' }) ?? null
+  const nextStep = optionalText(input.nextStep, { key: 'contacts_err_label_next_step' }, CONTACT_LIMITS.nextStep) ?? null
   if (nextFollowUpOn !== null && nextFollowUpOn < on) {
-    throw new ContactsError('invalid', 'The next follow-up can’t be before the day you were in touch.')
+    throw new ContactsError('invalid', { key: 'contacts_err_follow_up_before' })
   }
   const stage = input.stage === undefined || input.stage === '' ? undefined : parseStage(input.stage)
   const via = optionalVia(input.via)
-  const latestStatus = optionalText(input.latestStatus, 'A latest status', CONTACT_LIMITS.latestStatus)
+  const latestStatus = optionalText(input.latestStatus, { key: 'contacts_err_label_latest_status' }, CONTACT_LIMITS.latestStatus)
   // Moved to "waiting" here: a new wait starts on the day you were in touch.
   const placed =
     stage === undefined
@@ -707,7 +707,7 @@ export async function contactHistory(
   rawId: unknown,
   opts: { timeZone: string; mailWith: ContactMailPort },
 ): Promise<HistoryItem[]> {
-  if (actor.kind !== 'user') throw new ContactsError('forbidden', 'A contact’s history is read by people, not the agent.')
+  if (actor.kind !== 'user') throw new ContactsError('forbidden', { key: 'contacts_err_history_people' })
   const dayOf = (at: Date) => dayIn(opts.timeZone, at)
   dayOf(new Date(0)) // an unknown time zone fails here, before anything is read
   const v = await viewerOf(d, actor)
@@ -749,7 +749,7 @@ export async function setShared(d: ContactsDeps, actor: Actor, rawId: unknown, s
   const v = await viewerOf(d, actor)
   const row = await visibleRow(d, v, rawId)
   if (!canManage(v, row)) {
-    throw new ContactsError('forbidden', 'Only the person who added this contact, the owner and admins change who can see it.')
+    throw new ContactsError('forbidden', { key: 'contacts_err_visibility_who' })
   }
   const hasShares = (await d.store.shares([row.id])).length > 0
   if (row.shared !== shared || (!shared && hasShares)) {
@@ -774,8 +774,8 @@ export async function setShared(d: ContactsDeps, actor: Actor, rawId: unknown, s
 export const SHARING_MAX = 1000
 
 function parseIds(raw: unknown): string[] {
-  if (!Array.isArray(raw) || raw.length === 0) throw new ContactsError('invalid', 'Choose at least one contact.')
-  if (raw.length > SHARING_MAX) throw new ContactsError('invalid', `Change at most ${SHARING_MAX} contacts at once.`)
+  if (!Array.isArray(raw) || raw.length === 0) throw new ContactsError('invalid', { key: 'contacts_err_choose_one' })
+  if (raw.length > SHARING_MAX) throw new ContactsError('invalid', { key: 'contacts_err_sharing_max', params: { max: SHARING_MAX } })
   return [...new Set(raw.map((id) => parseId(id)))]
 }
 
@@ -789,20 +789,20 @@ function parseIdList(raw: unknown, what: string): string[] {
 
 /** Whom to share with: the whole team and/or existing members and groups (at least one). */
 async function parseTargets(d: ContactsDeps, raw: unknown): Promise<Extract<SharingChange, { kind: 'share' }>> {
-  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new ContactsError('invalid', 'Say whom to share with.')
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) throw new ContactsError('invalid', { key: 'contacts_err_share_whom' })
   const t = raw as { team?: unknown; userIds?: unknown; groupIds?: unknown }
   if (t.team !== undefined && typeof t.team !== 'boolean') throw new ContactsError('invalid', 'team must be true or false')
   const team = t.team === true
   const userIds = parseIdList(t.userIds, 'People')
   const groupIds = parseIdList(t.groupIds, 'Groups')
   if (!team && userIds.length === 0 && groupIds.length === 0) {
-    throw new ContactsError('invalid', 'Choose the whole team, a person or a group to share with.')
+    throw new ContactsError('invalid', { key: 'contacts_err_share_choose' })
   }
   const [names, groups] = await Promise.all([d.directory.names(), d.directory.groups()])
   const unknownUser = userIds.find((id) => !names.has(id))
-  if (unknownUser !== undefined) throw new ContactsError('invalid', `No such member: ${unknownUser}`)
+  if (unknownUser !== undefined) throw new ContactsError('invalid', { key: 'contacts_err_no_member', params: { id: unknownUser } })
   const unknownGroup = groupIds.find((id) => !groups.some((g) => g.id === id))
-  if (unknownGroup !== undefined) throw new ContactsError('invalid', `No such group: ${unknownGroup}`)
+  if (unknownGroup !== undefined) throw new ContactsError('invalid', { key: 'contacts_err_no_group', params: { id: unknownGroup } })
   return { kind: 'share', team, userIds, groupIds }
 }
 
@@ -814,7 +814,7 @@ async function parseTargets(d: ContactsDeps, raw: unknown): Promise<Extract<Shar
  */
 async function changeSharing(d: ContactsDeps, actor: Actor, rawIds: unknown, change: SharingChange): Promise<SharingResult> {
   const v = await viewerOf(d, actor)
-  if (v.userId === null) throw new ContactsError('forbidden', 'Only a person changes who can see contacts.')
+  if (v.userId === null) throw new ContactsError('forbidden', { key: 'contacts_err_visibility_person' })
   const ids = parseIds(rawIds)
   const visible = await d.store.list(scopeOf(v), { ids })
   const byId = new Map(visible.map((r) => [r.id, r]))
@@ -890,13 +890,13 @@ export async function contactSettings(d: ContactsDeps, actor: Actor): Promise<{ 
 function parseVisibilityChoice(raw: unknown): ContactVisibility | null {
   if (raw === null || raw === '' || raw === 'company') return null
   if (typeof raw === 'string' && (CONTACT_VISIBILITIES as readonly string[]).includes(raw)) return raw as ContactVisibility
-  throw new ContactsError('invalid', `A default is one of ${CONTACT_VISIBILITIES.join(', ')} (or the company's).`)
+  throw new ContactsError('invalid', { key: 'contacts_err_default_one_of', params: { list: CONTACT_VISIBILITIES.join(', ') } })
 }
 
 /** A person's own default for new contacts (null = follow the company's). */
 export async function setMyDefaultVisibility(d: ContactsDeps, actor: Actor, raw: unknown): Promise<VisibilityDefaults> {
   const v = await viewerOf(d, actor)
-  if (v.userId === null) throw new ContactsError('forbidden', 'A person sets their own default, not the agent.')
+  if (v.userId === null) throw new ContactsError('forbidden', { key: 'contacts_err_default_own' })
   const value = parseVisibilityChoice(raw)
   await d.store.setPersonDefault(v.userId, value)
   await d.audit({
@@ -910,7 +910,7 @@ export async function setMyDefaultVisibility(d: ContactsDeps, actor: Actor, raw:
 /** The company-wide default for new contacts (null = private): the owner and admins only. */
 export async function setCompanyDefaultVisibility(d: ContactsDeps, actor: Actor, raw: unknown): Promise<VisibilityDefaults> {
   const v = await viewerOf(d, actor)
-  if (v.userId === null || !v.all) throw new ContactsError('forbidden', 'Only the company owner and admins set the company default.')
+  if (v.userId === null || !v.all) throw new ContactsError('forbidden', { key: 'contacts_err_company_default_admin' })
   const value = parseVisibilityChoice(raw)
   await d.store.setCompanyDefault(value, v.principalId)
   await d.audit({
@@ -926,7 +926,7 @@ export async function deleteContact(d: ContactsDeps, actor: Actor, rawId: unknow
   const v = await viewerOf(d, actor)
   const row = await visibleRow(d, v, rawId)
   if (!canManage(v, row)) {
-    throw new ContactsError('forbidden', 'Only the person who added this contact, the owner and admins can delete it.')
+    throw new ContactsError('forbidden', { key: 'contacts_err_delete_who' })
   }
   await d.store.delete(row.id)
   await d.audit({ type: 'contacts.deleted', principalId: v.principalId, payload: { id: row.id } })
@@ -938,13 +938,13 @@ const CANDIDATE_KEYS = ['name', 'organisation', 'title', 'channels', 'metHow', '
 
 /** The request's candidates: a list of 1…IMPORT_MAX objects with only the import's fields (else the request is refused). */
 function candidatesOf(raw: unknown): Record<string, unknown>[] {
-  if (!Array.isArray(raw)) throw new ContactsError('invalid', 'Expected a list of contacts to import.')
-  if (raw.length === 0) throw new ContactsError('invalid', 'There is nobody to import in that file.')
-  if (raw.length > IMPORT_MAX) throw new ContactsError('invalid', `One import adds at most ${IMPORT_MAX} contacts; split the file.`)
+  if (!Array.isArray(raw)) throw new ContactsError('invalid', { key: 'contacts_err_import_list' })
+  if (raw.length === 0) throw new ContactsError('invalid', { key: 'contacts_err_import_empty' })
+  if (raw.length > IMPORT_MAX) throw new ContactsError('invalid', { key: 'contacts_err_import_max', params: { max: IMPORT_MAX } })
   return raw.map((c: unknown, i) => {
-    if (c === null || typeof c !== 'object' || Array.isArray(c)) throw new ContactsError('invalid', `Row ${i + 1} is not a contact.`)
+    if (c === null || typeof c !== 'object' || Array.isArray(c)) throw new ContactsError('invalid', { key: 'contacts_err_import_row_not_contact', params: { row: i + 1 } })
     const extra = Object.keys(c).filter((k) => !(CANDIDATE_KEYS as readonly string[]).includes(k))
-    if (extra.length > 0) throw new ContactsError('invalid', `Row ${i + 1} has fields an import doesn’t set: ${extra.join(', ')}.`)
+    if (extra.length > 0) throw new ContactsError('invalid', { key: 'contacts_err_import_row_extra', params: { row: i + 1, fields: extra.join(', ') } })
     return c as Record<string, unknown>
   })
 }
@@ -980,7 +980,7 @@ async function preview(d: ContactsDeps, v: Viewer, raw: unknown): Promise<Import
       contact = checkedCandidate(c)
     } catch (err) {
       if (!(err instanceof ContactsError)) throw err
-      return { index, status: 'invalid', name: typeof c.name === 'string' ? c.name.trim() : '', error: err.message }
+      return { index, status: 'invalid', name: typeof c.name === 'string' ? c.name.trim() : '', error: err.message, ...(err.msg ? { message: err.msg } : {}) }
     }
     const emails = emailsOf(contact.channels)
     const dup = emails.find((e) => known.has(e) || inFile.has(e))
@@ -994,7 +994,7 @@ async function preview(d: ContactsDeps, v: Viewer, raw: unknown): Promise<Import
 
 async function importer(d: ContactsDeps, actor: Actor): Promise<Viewer & { userId: string }> {
   const v = await viewerOf(d, actor)
-  if (v.userId === null) throw new ContactsError('forbidden', 'A person imports contacts, not the agent.')
+  if (v.userId === null) throw new ContactsError('forbidden', { key: 'contacts_err_import_person' })
   return { ...v, userId: v.userId }
 }
 
@@ -1026,7 +1026,9 @@ export async function importContacts(
   const { rows } = await preview(d, v, raw)
   const invalid = rows.find((r) => r.status === 'invalid')
   if (invalid && invalid.status === 'invalid') {
-    throw new ContactsError('invalid', `Row ${invalid.index + 1}${invalid.name ? ` (${invalid.name})` : ''}: ${invalid.error}`)
+    throw new ContactsError('invalid', invalid.name
+        ? { key: 'contacts_err_import_row_named', params: { row: invalid.index + 1, name: invalid.name, error: invalid.message ?? invalid.error } }
+        : { key: 'contacts_err_import_row', params: { row: invalid.index + 1, error: invalid.message ?? invalid.error } })
   }
   const skipped = rows.filter((r) => r.status === 'duplicate')
   const at = now(d)

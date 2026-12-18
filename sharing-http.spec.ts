@@ -18,7 +18,7 @@ const post = (body: unknown) =>
 describe('contacts sharing endpoint', () => {
   it('signed out is a 401', async () => {
     const f = fixture()
-    expect((await contactsSharingResponse(null, post({}), async () => f.deps)).status).toBe(401)
+    expect((await contactsSharingResponse(null, post({}), { request: new Request('http://test.local/') }, async () => f.deps)).status).toBe(401)
   })
 
   it('shares the chosen ones that are yours and says which were skipped', async () => {
@@ -28,6 +28,7 @@ describe('contacts sharing endpoint', () => {
     const res = await contactsSharingResponse(
       { id: 'ana' },
       post({ action: 'share', ids: [mine.id, bens.id], targets: { team: true } }),
+      { request: new Request('http://test.local/') },
       async () => f.deps,
     )
     expect(res.status).toBe(200)
@@ -37,7 +38,7 @@ describe('contacts sharing endpoint', () => {
     })
     expect((await getContact(f.deps, user('ben'), mine.id)).shared).toBe(true)
 
-    const back = await contactsSharingResponse({ id: 'ana' }, post({ action: 'private', ids: [mine.id] }), async () => f.deps)
+    const back = await contactsSharingResponse({ id: 'ana' }, post({ action: 'private', ids: [mine.id] }), { request: new Request('http://test.local/') }, async () => f.deps)
     expect(await back.json()).toEqual({ changed: [mine.id], skipped: [] })
     expect((await getContact(f.deps, user('ana'), mine.id)).shared).toBe(false)
   })
@@ -45,13 +46,13 @@ describe('contacts sharing endpoint', () => {
   it('a bad request is a 400 with the reason; someone outside the company a 403', async () => {
     const f = fixture()
     const mine = await createContact(f.deps, user('ana'), { name: 'Mine' })
-    const bad = await contactsSharingResponse({ id: 'ana' }, post({ action: 'share', ids: [mine.id], targets: {} }), async () => f.deps)
+    const bad = await contactsSharingResponse({ id: 'ana' }, post({ action: 'share', ids: [mine.id], targets: {} }), { request: new Request('http://test.local/') }, async () => f.deps)
     expect(bad.status).toBe(400)
     expect(await bad.json()).toMatchObject({ code: 'invalid' })
-    expect((await contactsSharingResponse({ id: 'ana' }, post({ action: 'delete', ids: [mine.id] }), async () => f.deps)).status).toBe(400)
-    expect((await contactsSharingResponse({ id: 'ana' }, post('not json'), async () => f.deps)).status).toBe(400)
+    expect((await contactsSharingResponse({ id: 'ana' }, post({ action: 'delete', ids: [mine.id] }), { request: new Request('http://test.local/') }, async () => f.deps)).status).toBe(400)
+    expect((await contactsSharingResponse({ id: 'ana' }, post('not json'), { request: new Request('http://test.local/') }, async () => f.deps)).status).toBe(400)
     expect(
-      (await contactsSharingResponse({ id: 'stranger' }, post({ action: 'private', ids: [mine.id] }), async () => f.deps)).status,
+      (await contactsSharingResponse({ id: 'stranger' }, post({ action: 'private', ids: [mine.id] }), { request: new Request('http://test.local/') }, async () => f.deps)).status,
     ).toBe(403)
   })
 })

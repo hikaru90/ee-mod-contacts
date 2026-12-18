@@ -26,7 +26,7 @@ function wiringWith(chat: ExtractChat) {
 
 describe('contacts next-up endpoint', () => {
   it('signed out is a 401', async () => {
-    const res = await contactsNextUpResponse(null, { refresh: false }, wiringWith(vi.fn()).wiring)
+    const res = await contactsNextUpResponse(null, { refresh: false }, { request: new Request('http://test.local/') }, wiringWith(vi.fn()).wiring)
     expect(res.status).toBe(401)
   })
 
@@ -40,7 +40,7 @@ describe('contacts next-up endpoint', () => {
       }),
     )
 
-    const first = await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, wiring)
+    const first = await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, { request: new Request('http://test.local/') }, wiring)
     expect(first.status).toBe(200)
     const body = (await first.json()) as {
       nextUp: {
@@ -57,9 +57,9 @@ describe('contacts next-up endpoint', () => {
     ])
     expect(typeof body.nextUp.generatedAt).toBe('string')
 
-    await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, wiring)
+    await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, { request: new Request('http://test.local/') }, wiring)
     expect(chat).toHaveBeenCalledTimes(1)
-    await contactsNextUpResponse({ id: 'ana' }, { refresh: true }, wiring)
+    await contactsNextUpResponse({ id: 'ana' }, { refresh: true }, { request: new Request('http://test.local/') }, wiring)
     expect(chat).toHaveBeenCalledTimes(2)
   })
 
@@ -68,7 +68,7 @@ describe('contacts next-up endpoint', () => {
       vi.fn<ExtractChat>().mockRejectedValue(new LlmNotConfiguredError('none')),
     )
     await createContact(none.f.deps, { kind: 'user', userId: 'ana' }, { name: 'Mara Voss' })
-    const res = await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, none.wiring)
+    const res = await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, { request: new Request('http://test.local/') }, none.wiring)
     expect(res.status).toBe(503)
     expect(await res.json()).toMatchObject({
       code: 'unavailable',
@@ -84,7 +84,7 @@ describe('contacts next-up endpoint', () => {
     )
     await createContact(refused.f.deps, { kind: 'user', userId: 'ana' }, { name: 'Mara Voss' })
     expect(
-      (await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, refused.wiring)).status,
+      (await contactsNextUpResponse({ id: 'ana' }, { refresh: false }, { request: new Request('http://test.local/') }, refused.wiring)).status,
     ).toBe(502)
 
     expect(
@@ -92,6 +92,7 @@ describe('contacts next-up endpoint', () => {
         await contactsNextUpResponse(
           { id: 'stranger' },
           { refresh: false },
+          { request: new Request('http://test.local/') },
           wiringWith(vi.fn()).wiring,
         )
       ).status,
@@ -104,6 +105,7 @@ describe('contacts next-up endpoint', () => {
     const res = await contactsNextUpResponse(
       { id: 'ana' },
       { refresh: false },
+      { request: new Request('http://test.local/') },
       { ...wiring, today: async () => Promise.reject(new Error('tz down')) },
     )
     expect(res.status).toBe(500)

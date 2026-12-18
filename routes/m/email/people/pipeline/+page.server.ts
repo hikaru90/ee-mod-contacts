@@ -14,9 +14,10 @@ import { logContact, pipeline, updateContact } from '../../../../../service'
  * its GTD list — our move, waiting for a reply, keep in the loop, not
  * contacted yet — with the weekly review. Today is the person's own day.
  */
-export const load = (async ({ locals }) => {
+export const load = (async (event) => {
+  const { locals } = event
   const actor = personActor(locals.user)
-  return contactsLoad(async () => {
+  return contactsLoad(event, async () => {
     const d = await liveContactsDeps()
     const { todayFor } = await import('../../../../../live')
     return { pipeline: await pipeline(d, actor, await todayFor(actor.userId)) }
@@ -28,11 +29,13 @@ const idOf = (form: FormData) =>
 
 export const actions = {
   /** One inline change (list, who holds it, via, status, next step, day): only the fields sent. */
-  update: async ({ locals, request }) => {
+  update: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     const id = idOf(form)
     return contactsAction(
+      event,
       'update',
       async () => {
         const { todayFor } = await import('../../../../../live')
@@ -45,11 +48,13 @@ export const actions = {
     )
   },
   /** "Log contact" on a row, with where they are now. */
-  log: async ({ locals, request }) => {
+  log: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     const id = idOf(form)
     return contactsAction(
+      event,
       'log',
       async () => {
         await logContact(await liveContactsDeps(), actor, id, formLogInput(form))

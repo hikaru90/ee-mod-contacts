@@ -13,9 +13,10 @@ import {
  * with neither set, new contacts are private. Applies to contacts added by
  * hand, by import and by the agent.
  */
-export const load = (async ({ locals }) => {
+export const load = (async (event) => {
+  const { locals } = event
   const actor = personActor(locals.user)
-  return contactsLoad(async () => contactSettings(await liveContactsDeps(), actor))
+  return contactsLoad(event, async () => contactSettings(await liveContactsDeps(), actor))
 }) satisfies PageServerLoad
 
 const field = (form: FormData) => {
@@ -24,18 +25,20 @@ const field = (form: FormData) => {
 }
 
 export const actions = {
-  mine: async ({ locals, request }) => {
+  mine: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
-    return contactsAction('mine', async () => {
+    return contactsAction(event, 'mine', async () => {
       await setMyDefaultVisibility(await liveContactsDeps(), actor, field(form))
       return { action: 'mine' as const, saved: true }
     })
   },
-  company: async ({ locals, request }) => {
+  company: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
-    return contactsAction('company', async () => {
+    return contactsAction(event, 'company', async () => {
       await setCompanyDefaultVisibility(await liveContactsDeps(), actor, field(form))
       return { action: 'company' as const, saved: true }
     })

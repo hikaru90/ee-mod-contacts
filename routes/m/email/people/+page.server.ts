@@ -17,11 +17,12 @@ import { deleteContact, listContacts, logContact, normaliseTag, shareChoices } f
  * preferred timezone). `choices` = the people and groups to share the
  * selected contacts with (Contribute 9d28020a; /api/contacts/sharing applies it).
  */
-export const load = (async ({ locals, url }) => {
+export const load = (async (event) => {
+  const { locals, url } = event
   const actor = personActor(locals.user)
   const rawTag = url.searchParams.get('tag') ?? ''
   const q = url.searchParams.get('q') ?? ''
-  return contactsLoad(async () => {
+  return contactsLoad(event, async () => {
     // The tag as stored (so the chip for it shows as current); a malformed one is a 400.
     const filter = { tag: rawTag.trim() === '' ? '' : normaliseTag(rawTag), q }
     const d = await liveContactsDeps()
@@ -37,11 +38,13 @@ export const load = (async ({ locals, url }) => {
 
 export const actions = {
   /** "Log contact" on a Next up suggestion (with where they are now). */
-  log: async ({ locals, request }) => {
+  log: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     const id = typeof form.get('id') === 'string' ? (form.get('id') as string) : ''
     return contactsAction(
+      event,
       'log',
       async () => {
         await logContact(await liveContactsDeps(), actor, id, formLogInput(form))
@@ -51,11 +54,13 @@ export const actions = {
     )
   },
   /** "Delete" on a row (Contribute 830cd748): the same rule as the contact's own page. */
-  delete: async ({ locals, request }) => {
+  delete: async (event) => {
+    const { locals, request } = event
     const actor = personActor(locals.user)
     const form = await request.formData()
     const id = typeof form.get('id') === 'string' ? (form.get('id') as string) : ''
     return contactsAction(
+      event,
       'delete',
       async () => {
         await deleteContact(await liveContactsDeps(), actor, id)

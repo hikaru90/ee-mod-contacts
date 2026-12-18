@@ -4,6 +4,7 @@ import { z } from 'zod'
 import type { ChatMessage } from 'eigen-sdk/official'
 import { askContactsAi, readJson, type ContactsAiCall, type ExtractChat } from './extract'
 import { pipeline } from './service'
+import { contactsMessages } from './messages'
 import {
   NEXT_UP_CANDIDATES_MAX,
   NEXT_UP_KINDS,
@@ -11,7 +12,7 @@ import {
   NEXT_UP_MIN,
   NEXT_UP_REASON_MAX,
   NEXT_UP_TTL_HOURS,
-  STAGE_INFO,
+  STAGE_PROMPT_NAME,
   type NextUp,
   type NextUpKind,
   type PipelineItem,
@@ -33,13 +34,12 @@ import {
  * a list made up here.
  */
 
-export const NEXT_UP_NO_PROVIDER_MESSAGE =
-  'The company has no AI provider set up yet, so the assistant can’t suggest who to write to next. The owner sets one up under Settings → AI provider.'
+export const NEXT_UP_NO_PROVIDER_MESSAGE = contactsMessages.t('contacts_err_next_up_no_provider', 'en')
 
 const CALL: ContactsAiCall = {
   task: 'contacts.next_up',
-  noProvider: NEXT_UP_NO_PROVIDER_MESSAGE,
-  unreadable: (tries, error) => `The assistant’s suggestions couldn’t be read (${tries} tries: ${error}). Try “Suggest again”.`,
+  noProvider: { key: 'contacts_err_next_up_no_provider' },
+  unreadable: (tries, error) => ({ key: 'contacts_err_next_up_unreadable', params: { tries, error } }),
 }
 
 export type NextUpPorts = { chat: ExtractChat; cache: NextUpCache }
@@ -96,7 +96,7 @@ function candidateFacts(i: PipelineItem, userId: string) {
     name: i.name,
     organisation: i.organisation,
     title: i.title,
-    list: STAGE_INFO[i.stage].label,
+    list: STAGE_PROMPT_NAME[i.stage],
     held_by: i.ownerName,
     held_by_you: i.ownerId === userId,
     via: i.via,
@@ -117,10 +117,10 @@ export function buildNextUpMessages(input: { today: string; userId: string; cand
   const wanted = Math.min(NEXT_UP_MIN, input.candidates.length)
   const system = [
     'You help a person at a company decide who to write to or reply to next. They keep their contacts in a pipeline worked the Getting Things Done way:',
-    `- "${STAGE_INFO.next.label}": the ball is in our court (next_step says what).`,
-    `- "${STAGE_INFO.waiting.label}": we wrote and wait on them since waiting_since (days_waiting).`,
-    `- "${STAGE_INFO.keep_in_touch.label}": nothing open; check in on next_follow_up_on (the tickler).`,
-    `- "${STAGE_INFO.inbox.label}": nobody has written to them yet.`,
+    `- "${STAGE_PROMPT_NAME.next}": the ball is in our court (next_step says what).`,
+    `- "${STAGE_PROMPT_NAME.waiting}": we wrote and wait on them since waiting_since (days_waiting).`,
+    `- "${STAGE_PROMPT_NAME.keep_in_touch}": nothing open; check in on next_follow_up_on (the tickler).`,
+    `- "${STAGE_PROMPT_NAME.inbox}": nobody has written to them yet.`,
     'Pick the contacts this person should write to or answer next, most pressing first, so they don’t have to think about it.',
     'Return JSON only, exactly this schema:',
     ANSWER_JSON_SCHEMA,
