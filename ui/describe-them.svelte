@@ -106,7 +106,6 @@
       {#if !voiceActive}
         <Button
           type="button"
-          size="sm"
           variant="outline"
           disabled={!readable}
           onclick={() => void read()}

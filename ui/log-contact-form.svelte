@@ -109,14 +109,12 @@
           >
           <Button
             type="button"
-            size="sm"
             variant="outline"
             aria-label={m.contacts_change_use_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
             onclick={() => accept(c)}>{m.contacts_change_use()}</Button
           >
           <Button
             type="button"
-            size="sm"
             variant="ghost"
             aria-label={m.contacts_change_keep_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
             onclick={() => keep(c)}>{m.lightning_answer_keep()}</Button
@@ -199,8 +197,8 @@
         class="sm:col-span-3"
       />{/if}
     <div class="flex gap-2 sm:col-span-3">
-      <Button type="submit" size="sm" data-testid="log-contact-submit">{m.contacts_log_submit()}</Button>
-      {#if oncancel}<Button type="button" size="sm" variant="ghost" onclick={oncancel}
+      <Button type="submit" data-testid="log-contact-submit">{m.contacts_log_submit()}</Button>
+      {#if oncancel}<Button type="button" variant="ghost" onclick={oncancel}
           >{m.graph_cancel()}</Button
         >{/if}
     </div>

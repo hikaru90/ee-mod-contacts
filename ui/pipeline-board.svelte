@@ -118,7 +118,6 @@
     <h3 id="pipeline-review-title" class="text-sm font-medium">{m.chat_briefing_title_weekly()}</h3>
     <Button
       type="button"
-      size="sm"
       variant={reviewOnly ? 'default' : 'outline'}
       aria-pressed={reviewOnly}
       onclick={() => (reviewOnly = !reviewOnly)}

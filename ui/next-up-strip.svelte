@@ -108,7 +108,6 @@
     {#if view.status !== 'unavailable'}
       <Button
         variant="ghost"
-        size="sm"
         disabled={busy}
         onclick={() => run(true)}
         data-testid="next-up-refresh"
@@ -166,7 +165,6 @@
             {#if href}
               <Button
                 variant="outline"
-                size="sm"
                 {href}
                 aria-label={m.contacts_next_up_action_aria({ action: NEXT_UP_KIND_LABEL[item.kind](), name: item.contact.name })}
               >
@@ -175,7 +173,6 @@
             {:else}
               <Button
                 variant="outline"
-                size="sm"
                 href={resolve(`/m/email/people/${item.contact.id}`)}
                 aria-label={m.contacts_next_up_open_aria({ action: NEXT_UP_KIND_LABEL[item.kind](), name: item.contact.name })}
               >
@@ -184,7 +181,6 @@
             {/if}
             <Button
               variant="ghost"
-              size="sm"
               aria-expanded={openId === item.contact.id}
               aria-label={m.contacts_next_up_log_aria({ name: item.contact.name })}
               onclick={() => (openId = openId === item.contact.id ? null : item.contact.id)}

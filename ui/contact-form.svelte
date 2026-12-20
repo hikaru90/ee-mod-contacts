@@ -194,14 +194,12 @@
             <span class="flex gap-1">
               <Button
                 type="button"
-                size="sm"
                 variant="outline"
                 aria-label={m.contacts_change_use_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
                 onclick={() => accept(c)}>{m.contacts_change_use()}</Button
               >
               <Button
                 type="button"
-                size="sm"
                 variant="ghost"
                 aria-label={m.contacts_change_keep_aria({ field: FIELD_LABEL_INLINE[c.key]() })}
                 onclick={() => keep(c)}>{m.lightning_answer_keep()}</Button
@@ -212,7 +210,7 @@
       </ul>
       {#if changes.length > 1}
         <div>
-          <Button type="button" size="sm" variant="outline" onclick={acceptAll}
+          <Button type="button" variant="outline" onclick={acceptAll}
             >{m.contacts_change_use_all()}</Button
           >
         </div>
@@ -294,7 +292,6 @@
           <Button
             type="button"
             variant="ghost"
-            size="sm"
             onclick={() => removeRow(r.key)}
             aria-label={m.contacts_channel_remove_aria({ n: i + 1 })}
           >
@@ -304,7 +301,7 @@
       {/each}
       {#if rows.length < CONTACT_LIMITS.channels}
         <div>
-          <Button type="button" variant="outline" size="sm" onclick={addRow}>{m.contacts_channel_add()}</Button>
+          <Button type="button" variant="outline" onclick={addRow}>{m.contacts_channel_add()}</Button>
         </div>
       {/if}
     </fieldset>

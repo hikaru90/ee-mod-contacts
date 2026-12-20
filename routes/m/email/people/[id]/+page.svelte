@@ -38,9 +38,9 @@
   >
     {#snippet actions()}
       <!-- Contribute 830cd748: edit and delete are reachable from the top, not only at the bottom. -->
-      <Button variant="outline" size="sm" href="#details" data-testid="contact-edit-jump">{m.graph_edit()}</Button>
+      <Button variant="outline" href="#details" data-testid="contact-edit-jump">{m.graph_edit()}</Button>
       {#if c.canManage}
-        <Button variant="outline" size="sm" href="#delete" data-testid="contact-delete-jump"
+        <Button variant="outline" href="#delete" data-testid="contact-delete-jump"
           >{m.graph_delete()}</Button
         >
       {/if}
@@ -66,7 +66,7 @@
         {#if !c.shared}
           <form method="POST" action="?/share" use:enhance>
             <input type="hidden" name="shared" value="true" />
-            <Button type="submit" variant="outline" size="sm" data-testid="contact-share-toggle"
+            <Button type="submit" variant="outline" data-testid="contact-share-toggle"
               >{m.contacts_share_with_team()}</Button
             >
           </form>
@@ -74,7 +74,7 @@
         {#if c.shared || c.sharedWith.length > 0}
           <form method="POST" action="?/share" use:enhance>
             <input type="hidden" name="shared" value="false" />
-            <Button type="submit" variant="outline" size="sm" data-testid="contact-make-private"
+            <Button type="submit" variant="outline" data-testid="contact-make-private"
               >{m.contacts_make_private()}</Button
             >
           </form>

@@ -131,13 +131,12 @@
       </fieldset>
       <div class="flex flex-wrap items-center gap-2">
         <Button
-          size="sm"
           disabled={busy || nothingPicked}
           onclick={share}
           data-testid="share-confirm"
           >{count === 1 ? m.contacts_share_count_one({ count }) : m.contacts_share_count_other({ count })}</Button
         >
-        <Button size="sm" variant="ghost" onclick={() => (picking = false)}>{m.graph_cancel()}</Button>
+        <Button variant="ghost" onclick={() => (picking = false)}>{m.graph_cancel()}</Button>
       </div>
     </div>
   {/if}
@@ -146,7 +145,6 @@
     <span class="text-sm font-medium" data-testid="contacts-selected-count">{m.drive_selected_count({ count })}</span>
     <div class="flex flex-wrap items-center gap-2">
       <Button
-        size="sm"
         variant={picking ? 'secondary' : 'outline'}
         disabled={busy}
         onclick={openPicker}
@@ -154,13 +152,12 @@
         data-testid="contacts-share-with">{m.contacts_share_with()}</Button
       >
       <Button
-        size="sm"
         variant="outline"
         disabled={busy}
         onclick={makePrivate}
         data-testid="contacts-make-private">{m.contacts_make_private()}</Button
       >
-      <Button size="sm" variant="ghost" disabled={busy} onclick={onclear}>{m.contacts_clear_selection()}</Button>
+      <Button variant="ghost" disabled={busy} onclick={onclear}>{m.contacts_clear_selection()}</Button>
     </div>
   </div>
   {#if error}<ErrorNotice {...error} attempted={m.contacts_attempted_sharing()} />{/if}
