@@ -1,5 +1,6 @@
 <script lang="ts">
   /* eslint-disable svelte/no-navigation-without-resolve -- the tag filter links add a query string to resolve() */
+  import SearchIcon from '@lucide/svelte/icons/search'
   import type { load, actions } from './+page.server'
   import { invalidateAll, resolve, ErrorNotice, SectionHeader, Button, Input, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
   import type { PageProps } from 'eigen-sdk/official/ui/types'
@@ -70,14 +71,22 @@
     data-testid="contacts-search"
   >
     {#if data.filter.tag}<input type="hidden" name="tag" value={data.filter.tag} />{/if}
-    <Input
-      class="min-w-56 flex-1"
-      type="search"
-      name="q"
-      aria-label={m.contacts_search_placeholder()}
-      placeholder={m.contacts_search_placeholder()}
-      value={data.filter.q}
-    />
+    <!-- The kit's search field look (owner 2026-12-21): card fill on the buttons' rim and corners. -->
+    <div class="relative min-w-56 flex-1">
+      <SearchIcon
+        class="pointer-events-none absolute top-1/2 left-3 z-10 size-4 -translate-y-1/2 text-muted-foreground"
+        strokeWidth={1.75}
+        aria-hidden="true"
+      />
+      <Input
+        class="surface-rim border-0 bg-card pl-9 focus-visible:ring-2 dark:bg-card"
+        type="search"
+        name="q"
+        aria-label={m.contacts_search_placeholder()}
+        placeholder={m.contacts_search_placeholder()}
+        value={data.filter.q}
+      />
+    </div>
     <Button type="submit" variant="outline">{m.contacts_search()}</Button>
   </form>
   <nav class="flex flex-wrap gap-1.5" aria-label={m.questions_filter_tags_label()} data-testid="contacts-tags">
