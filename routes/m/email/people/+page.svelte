@@ -2,7 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the tag filter links add a query string to resolve() */
   import SearchIcon from '@lucide/svelte/icons/search'
   import type { load, actions } from './+page.server'
-  import { invalidateAll, resolve, ErrorNotice, SectionHeader, Button, Badge, Input, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
+  import { invalidateAll, resolve, ErrorNotice, SectionHeader, Button, Input, PillTabs, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
   import type { PageProps } from 'eigen-sdk/official/ui/types'
   import { m } from '../../../../ui/m'
   import { changeSharing } from '../../../../client'
@@ -89,20 +89,16 @@
     </div>
     <Button type="submit" variant="outline">{m.contacts_search()}</Button>
   </form>
-  <nav class="flex flex-wrap gap-1.5" aria-label={m.questions_filter_tags_label()} data-testid="contacts-tags">
-    <Badge
-      href={tagHref(null)}
-      variant={data.filter.tag === '' ? 'secondary' : 'outline'}
-      aria-current={data.filter.tag === '' ? 'page' : undefined}>{m.questions_filter_all()}</Badge
-    >
-    {#each data.tags as tag (tag)}
-      <Badge
-        href={tagHref(tag)}
-        variant={data.filter.tag === tag ? 'secondary' : 'outline'}
-        aria-current={data.filter.tag === tag ? 'page' : undefined}>{tag}</Badge
-      >
-    {/each}
-  </nav>
+  <PillTabs
+    label={m.questions_filter_tags_label()}
+    testId="contacts-tags"
+    tabs={[
+      { id: null, label: m.questions_filter_all(), href: tagHref(null) },
+      ...data.tags.map((tag) => ({ id: tag, label: tag, href: tagHref(tag) })),
+    ]}
+    current={data.filter.tag === '' ? null : data.filter.tag}
+    resolved
+  />
   {#if deleteError}<ErrorNotice {...deleteError} />{/if}
   {#if deleted}<p class="text-sm text-muted-foreground" role="status" data-testid="contact-deleted">
       {m.contacts_deleted()}
