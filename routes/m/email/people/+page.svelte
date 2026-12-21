@@ -2,7 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- the tag filter links add a query string to resolve() */
   import SearchIcon from '@lucide/svelte/icons/search'
   import type { load, actions } from './+page.server'
-  import { invalidateAll, resolve, ErrorNotice, SectionHeader, Button, Input, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
+  import { invalidateAll, resolve, ErrorNotice, SectionHeader, Button, Badge, Input, shownErrorOf, docTitle } from 'eigen-sdk/official/ui'
   import type { PageProps } from 'eigen-sdk/official/ui/types'
   import { m } from '../../../../ui/m'
   import { changeSharing } from '../../../../client'
@@ -90,20 +90,16 @@
     <Button type="submit" variant="outline">{m.contacts_search()}</Button>
   </form>
   <nav class="flex flex-wrap gap-1.5" aria-label={m.questions_filter_tags_label()} data-testid="contacts-tags">
-    <a
+    <Badge
       href={tagHref(null)}
-      aria-current={data.filter.tag === '' ? 'page' : undefined}
-      class="rounded-full border px-3 py-1 text-xs {data.filter.tag === ''
-        ? 'border-foreground bg-muted font-medium'
-        : 'border-border text-muted-foreground hover:text-foreground'}">{m.questions_filter_all()}</a
+      variant={data.filter.tag === '' ? 'secondary' : 'outline'}
+      aria-current={data.filter.tag === '' ? 'page' : undefined}>{m.questions_filter_all()}</Badge
     >
     {#each data.tags as tag (tag)}
-      <a
+      <Badge
         href={tagHref(tag)}
-        aria-current={data.filter.tag === tag ? 'page' : undefined}
-        class="rounded-full border px-3 py-1 text-xs {data.filter.tag === tag
-          ? 'border-foreground bg-muted font-medium'
-          : 'border-border text-muted-foreground hover:text-foreground'}">{tag}</a
+        variant={data.filter.tag === tag ? 'secondary' : 'outline'}
+        aria-current={data.filter.tag === tag ? 'page' : undefined}>{tag}</Badge
       >
     {/each}
   </nav>

@@ -112,7 +112,7 @@
           data-testid="{testid}-fill"
         >
           {#if working}
-            <LoaderCircle class="size-3.5 animate-spin" aria-hidden="true" />
+            <LoaderCircle class="animate-spin" aria-hidden="true" />
             {m.contacts_reading()}
           {:else}
             {m.contacts_fill_form()}

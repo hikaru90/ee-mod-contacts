@@ -124,7 +124,7 @@
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
               <span
-                class="inline-block size-2 shrink-0 self-center rounded-full"
+                class="flex size-2 shrink-0 self-center rounded-full"
                 style:background-color={STAGE_TONE[c.stage]}
                 title={STAGE_LABEL[c.stage].label()}
                 role="img"

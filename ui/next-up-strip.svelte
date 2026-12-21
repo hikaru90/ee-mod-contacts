@@ -3,7 +3,7 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import Sparkles from '@lucide/svelte/icons/sparkles'
   import { onMount } from 'svelte'
-  import { resolve, ErrorNotice, Button, type AgentReport } from 'eigen-sdk/official/ui'
+  import { resolve, ErrorNotice, Button, Heading, type AgentReport } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { loadNextUp, type LoadNextUp } from '../client'
   import { channelHref } from '../types'
@@ -95,10 +95,10 @@
 >
   <div class="flex flex-wrap items-center justify-between gap-2">
     <div class="flex min-w-0 items-center gap-2">
-      <span class="mark mark-yellow size-6 rounded-full" aria-hidden="true"
-        ><Sparkles class="size-3.5" strokeWidth={2} /></span
+      <span class="mark mark-yellow flex size-6 items-center justify-center rounded-full" aria-hidden="true"
+        ><Sparkles class="size-3" strokeWidth={2} /></span
       >
-      <h2 id="next-up-title" class="text-[15px] leading-snug font-medium">{m.contacts_next_up_title()}</h2>
+      <Heading level={3} as="h2" id="next-up-title">{m.contacts_next_up_title()}</Heading>
       {#if view.status === 'ready'}
         <span class="text-xs text-muted-foreground" data-testid="next-up-when"
           >{m.contacts_next_up_when({ time: timeOf(view.nextUp.generatedAt) })}</span
