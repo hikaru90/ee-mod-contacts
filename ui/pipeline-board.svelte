@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Pipeline, PipelineItem, PipelineStage } from '../types'
-  import { resolve, ErrorNotice, Button, type AgentReport, nextSort, sortRows, type SortState, SortableHead } from 'eigen-sdk/official/ui'
+  import { onMount } from 'svelte'
+  import { resolve, ErrorNotice, Button, type AgentReport, nextSort, sortRows, type SortState, SortableHead, rememberedValue, sortStateOf } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
   import { STAGE_LABEL, STAGE_TONE, VIA_LABEL, relativeDays } from './labels'
@@ -33,7 +34,19 @@
   let reviewOnly = $state(false)
   type ColKey = 'who' | 'last' | 'owner' | 'via' | 'status' | 'step' | 'date' | 'list'
   let sort = $state<SortState<ColKey>>(null)
-  const sortBy = (key: ColKey) => (sort = nextSort(sort, key))
+  /** The column sort comes back when I return (owner 2026-12-21). */
+  const rememberedSort = rememberedValue(
+    'contacts-pipeline-sort',
+    sortStateOf<ColKey>(['who', 'last', 'owner', 'via', 'status', 'step', 'date', 'list']),
+  )
+  onMount(() => {
+    const stored = rememberedSort.load()
+    if (stored !== undefined) sort = stored
+  })
+  const sortBy = (key: ColKey) => {
+    sort = nextSort(sort, key)
+    rememberedSort.save(sort)
+  }
   const sortColumns = {
     who: (i: PipelineItem) => i.name,
     last: (i: PipelineItem) => (i.lastContactedOn ? new Date(i.lastContactedOn) : null),

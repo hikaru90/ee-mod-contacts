@@ -1,10 +1,19 @@
 {
   "id": "contacts",
-  "version": "1.3.1",
+  "version": "1.4.0",
   "coreApi": "^1.12.0",
   "mounts": [
-    { "prefix": "/m/email/people", "kind": "page" },
-    { "prefix": "/api/contacts", "kind": "api" }
+    {
+      "prefix": "/m/email/people",
+      "kind": "page"
+    },
+    {
+      "prefix": "/api/contacts",
+      "kind": "api"
+    }
   ],
-  "ports": ["contacts.vocabulary", "contacts.sync"]
+  "ports": [
+    "contacts.vocabulary",
+    "contacts.sync"
+  ]
 }
