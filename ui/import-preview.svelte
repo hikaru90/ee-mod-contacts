@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ContactVisibility, ImportPreview } from '../types'
-  import { enhance, resolve, ErrorNotice, Button, type AgentReport } from 'eigen-sdk/official/ui'
+  import { Checkbox, enhance, resolve, ErrorNotice, Button, type AgentReport } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { CHANNEL_LABEL } from './labels'
   import VisibilityChoice from './visibility-choice.svelte'
@@ -53,12 +53,11 @@
       {#each newRows as r (r.index)}
         {#if r.status === 'new'}
           <li class="flex items-start gap-3 px-4 py-2.5 text-sm" data-testid="import-new">
-            <input
-              type="checkbox"
-              class="mt-1"
+            <Checkbox
+              class="mt-0.5"
               id={`import-row-${r.index}`}
               checked={!left.includes(r.index)}
-              onchange={(e) => toggle(r.index, (e.currentTarget as HTMLInputElement).checked)}
+              onCheckedChange={(on) => toggle(r.index, on)}
             />
             <label for={`import-row-${r.index}`} class="grid min-w-0 gap-0.5">
               <span class="font-medium">{r.contact.name}</span>

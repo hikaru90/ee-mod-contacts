@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ContactVisibility } from '../types'
   import { untrack } from 'svelte'
-  import { resolve } from 'eigen-sdk/official/ui'
+  import { RadioGroup, resolve } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { CONTACT_VISIBILITIES } from '../types'
   import { VISIBILITY_LABEL } from './labels'
@@ -39,15 +39,20 @@
 
 <fieldset class="grid gap-1.5" data-testid={testid}>
   <legend class="text-sm font-medium">{plural ? m.contacts_who_sees_many() : m.contacts_who_sees_one()}</legend>
-  <div class="flex flex-wrap gap-4">
+  <RadioGroup.Root
+    name="visibility"
+    bind:value={chosen}
+    class="flex flex-wrap gap-4"
+    aria-label={plural ? m.contacts_who_sees_many() : m.contacts_who_sees_one()}
+  >
     {#each CONTACT_VISIBILITIES as v (v)}
       <label class="flex items-center gap-2 text-sm">
-        <input type="radio" name="visibility" value={v} bind:group={chosen} data-testid={`${testid}-${v}`} />
+        <RadioGroup.Item value={v} data-testid={`${testid}-${v}`} />
         {VISIBILITY_LABEL[v]()}
         {#if v === initial}<span class="text-xs text-muted-foreground">{m.contacts_your_default()}</span>{/if}
       </label>
     {/each}
-  </div>
+  </RadioGroup.Root>
   <p class="text-xs text-muted-foreground">
     {hint}
     <a class="underline hover:text-foreground" href={resolve('/m/email/people/settings')}>{m.contacts_change_default()}</a>

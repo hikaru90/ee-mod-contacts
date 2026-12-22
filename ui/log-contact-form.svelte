@@ -1,6 +1,6 @@
 <script lang="ts">
   import { untrack } from 'svelte'
-  import { enhance, ErrorNotice, Button, Input, Label, Textarea, type AgentReport } from 'eigen-sdk/official/ui'
+  import { NativeSelect, enhance, ErrorNotice, Button, Input, Label, Textarea, type AgentReport } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { readDescription, type ReadDescription } from '../client'
   import { LOG_FIELDS, planFields, type Change, type LogFieldKey } from '../prefill'
@@ -180,14 +180,13 @@
     {#if askStage}
       <div class="grid gap-1.5 sm:col-span-3">
         <Label for={`log-stage-${contactId}`}>{m.contacts_log_stage_label()}</Label>
-        <select
+        <NativeSelect
           id={`log-stage-${contactId}`}
           name="stage"
-          class="border-input bg-card h-8 max-w-xs rounded-md border px-2 text-sm"
         >
           <option value="">{m.contacts_log_stage_keep()}</option>
           {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_LABEL[s].label()}</option>{/each}
-        </select>
+        </NativeSelect>
       </div>
     {/if}
     {#if error}<ErrorNotice

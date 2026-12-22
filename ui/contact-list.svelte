@@ -2,7 +2,7 @@
   /* eslint-disable svelte/no-navigation-without-resolve -- Edit links add the #details anchor to resolve() */
   import type { ChangeSharing } from '../client'
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
-  import { enhance, resolve } from 'eigen-sdk/official/ui'
+  import { Checkbox, enhance, resolve } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { relativeDays, STAGE_LABEL, STAGE_ORDER, STAGE_TONE, visibilityLabel } from './labels'
   import ChannelLinks from './channel-links.svelte'
@@ -86,11 +86,10 @@
   {#if sharing}
     <div class="flex flex-wrap items-center justify-between gap-2 px-1">
       <label class="flex items-center gap-2 text-xs text-muted-foreground">
-        <input
-          type="checkbox"
+        <Checkbox
           checked={allSelected}
           indeterminate={someSelected}
-          onchange={(e) => toggleAll((e.currentTarget as HTMLInputElement).checked)}
+          onCheckedChange={toggleAll}
           data-testid="contacts-select-all"
         />
         {m.contacts_select_all({ count: contacts.length })}
@@ -111,12 +110,11 @@
     {#each contacts as c (c.id)}
       <li class="flex gap-3 px-4 py-3 sm:px-5" data-testid="contact-row">
         {#if sharing}
-          <input
-            type="checkbox"
-            class="mt-1 shrink-0"
+          <Checkbox
+            class="mt-0.5"
             aria-label={m.drive_select_row({ name: c.name })}
             checked={selected.includes(c.id)}
-            onchange={(e) => toggle(c.id, (e.currentTarget as HTMLInputElement).checked)}
+            onCheckedChange={(on) => toggle(c.id, on)}
             data-testid="contact-select"
           />
         {/if}

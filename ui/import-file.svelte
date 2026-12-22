@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { ImportCandidate } from '../types'
-  import { enhance, ErrorNotice, Button, Label, uiLocale, type AgentReport } from 'eigen-sdk/official/ui'
+  import { Checkbox, Input, NativeSelect, enhance, ErrorNotice, Button, Label, uiLocale, type AgentReport } from 'eigen-sdk/official/ui'
   import { ContactsError, sayMsg } from '../errors'
   import { m } from './m'
   import {
@@ -101,11 +101,10 @@
 <div class="grid max-w-3xl gap-4" data-testid="import-file">
   <div class="grid gap-1.5">
     <Label for="import-file-input">{m.contacts_import_file_label()}</Label>
-    <input
+    <Input
       id="import-file-input"
       type="file"
       accept=".vcf,.vcard,text/vcard,.csv,.tsv,.txt,text/csv"
-      class="text-sm"
       onchange={onfile}
       data-testid="import-file-input"
     />
@@ -127,16 +126,15 @@
       <div class="flex flex-wrap items-center gap-4 text-sm">
         <label class="flex items-center gap-2">
           {m.contacts_import_separator()}
-          <select
-            class="border-input bg-card h-8 rounded-md border px-2 text-xs"
+          <NativeSelect
             bind:value={separator}
             aria-label={m.contacts_import_separator()}
           >
             {#each CSV_SEPARATORS as s (s)}<option value={s}>{CSV_SEPARATOR_LABEL[s]()}</option>{/each}
-          </select>
+          </NativeSelect>
         </label>
         <label class="flex items-center gap-2">
-          <input type="checkbox" bind:checked={headerRow} />
+          <Checkbox bind:checked={headerRow} />
           {m.contacts_import_header_row()}
         </label>
       </div>
@@ -159,8 +157,8 @@
                     .join(' · ') || m.contacts_import_column_empty()}</span
                 >
               </div>
-              <select
-                class="border-input bg-card h-8 rounded-md border px-2 text-xs"
+              <NativeSelect
+                containerClass="w-full"
                 aria-label={m.contacts_import_column_aria({ column: header(i) })}
                 value={target}
                 onchange={(e) => {
@@ -170,7 +168,7 @@
                 }}
               >
                 {#each CSV_TARGETS as t (t)}<option value={t}>{CSV_TARGET_LABEL[t]()}</option>{/each}
-              </select>
+              </NativeSelect>
             </li>
           {/each}
         </ul>

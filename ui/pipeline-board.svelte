@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { Pipeline, PipelineItem, PipelineStage } from '../types'
   import { onMount } from 'svelte'
-  import { resolve, ErrorNotice, Button, Heading, type AgentReport, nextSort, sortRows, type SortState, SortableHead, rememberedValue, sortStateOf } from 'eigen-sdk/official/ui'
+  import { Input, NativeSelect, resolve, ErrorNotice, Button, Heading, type AgentReport, nextSort, sortRows, type SortState, SortableHead, rememberedValue, sortStateOf } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
   import { STAGE_LABEL, STAGE_TONE, VIA_LABEL, relativeDays } from './labels'
@@ -119,7 +119,7 @@
   }
 
   const cell = 'px-2 py-2 align-top'
-  const control = 'border-input bg-card h-8 w-full min-w-28 rounded-md border px-2 text-sm'
+  const control = 'w-full min-w-28'
 </script>
 
 <section
@@ -302,8 +302,8 @@
                   {/if}
                 </td>
                 <td class={cell}>
-                  <select
-                    class={control}
+                  <NativeSelect
+                    containerClass={control}
                     aria-label={m.contacts_owner_aria({ name: i.name })}
                     value={i.ownerId ?? ''}
                     onchange={onfield(i.id, 'ownerId')}
@@ -313,22 +313,23 @@
                     {#if i.ownerId && !pipeline.people.some((p) => p.id === i.ownerId)}<option
                         value={i.ownerId}>{i.ownerName}</option
                       >{/if}
-                  </select>
+                  </NativeSelect>
                 </td>
                 <td class={cell}>
-                  <select
-                    class={control}
+                  <NativeSelect
+                    containerClass={control}
                     aria-label={m.contacts_via_aria({ name: i.name })}
                     value={i.via ?? ''}
                     onchange={onfield(i.id, 'via')}
                   >
                     <option value="">—</option>
                     {#each VIA_TYPES as v (v)}<option value={v}>{VIA_LABEL[v]()}</option>{/each}
-                  </select>
+                  </NativeSelect>
                 </td>
                 <td class={cell}>
-                  <input
+                  <Input
                     class={control}
+                    dictation={false}
                     aria-label={m.contacts_status_aria({ name: i.name })}
                     maxlength={CONTACT_LIMITS.latestStatus}
                     placeholder={m.contacts_status_placeholder()}
@@ -337,8 +338,9 @@
                   />
                 </td>
                 <td class={cell}>
-                  <input
+                  <Input
                     class={control}
+                    dictation={false}
                     aria-label={m.contacts_step_aria({ name: i.name })}
                     maxlength={CONTACT_LIMITS.nextStep}
                     placeholder={i.stage === 'next' ? m.contacts_step_placeholder_next() : m.contacts_optional()}
@@ -347,7 +349,7 @@
                   />
                 </td>
                 <td class={cell}>
-                  <input
+                  <Input
                     class={control}
                     type="date"
                     aria-label={m.contacts_date_aria({ label: info.dateLabel(), name: i.name })}
@@ -356,15 +358,15 @@
                   />
                 </td>
                 <td class="{cell} pr-4">
-                  <select
-                    class={control}
+                  <NativeSelect
+                    containerClass={control}
                     aria-label={m.contacts_list_aria({ name: i.name })}
                     value={i.stage}
                     onchange={onfield(i.id, 'stage')}
                   >
                     {#each PIPELINE_STAGES as s (s)}<option value={s}>{STAGE_LABEL[s].label()}</option
                       >{/each}
-                  </select>
+                  </NativeSelect>
                 </td>
               </tr>
               {#if logOpen === i.id}

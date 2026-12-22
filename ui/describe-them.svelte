@@ -1,6 +1,6 @@
 <script lang="ts">
   import LoaderCircle from '@lucide/svelte/icons/loader-circle'
-  import { ErrorNotice, Button, type ShownError, appendVoiceTranscript, VoiceDictation } from 'eigen-sdk/official/ui'
+  import { Textarea, ErrorNotice, Button, type ShownError, appendVoiceTranscript, VoiceDictation } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { ContactsRequestError } from '../client'
   import { DESCRIBE_TEXT_MAX } from '../types'
@@ -74,17 +74,19 @@
   <summary class="cursor-pointer select-none px-3 py-2 text-sm font-medium">{summary}</summary>
   <div class="grid gap-2 px-3 pb-3">
     <p class="text-xs text-muted-foreground" id="{testid}-hint">{hint}</p>
-    <textarea
+    <Textarea
+      dictation={false}
       bind:value={text}
       {onkeydown}
-      rows="4"
+      rows={4}
       aria-label={summary}
       aria-describedby="{testid}-hint"
       aria-invalid={tooLong}
       {placeholder}
       disabled={working}
-      class="min-h-20 w-full resize-y rounded-md border border-input bg-card px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-1 focus-visible:ring-ring disabled:opacity-60 aria-invalid:border-destructive"
-      data-testid="{testid}-text"></textarea>
+      class="min-h-20"
+      data-testid="{testid}-text"
+    />
     {#if tooLong}
       <p class="text-xs text-destructive">
         {m.wish_composer_too_long({ max: DESCRIBE_TEXT_MAX, count: trimmed.length })}

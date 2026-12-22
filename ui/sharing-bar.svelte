@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChangeSharing, SharingRequest } from '../client'
   import type { ShareChoices, SharingResult } from '../types'
-  import { ErrorNotice, Button, type ShownError } from 'eigen-sdk/official/ui'
+  import { Checkbox, ErrorNotice, Button, type ShownError } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { ContactsRequestError } from '../client'
 
@@ -84,7 +84,7 @@
   {#if picking}
     <div class="grid gap-3" data-testid="contacts-share-picker">
       <label class="flex items-start gap-2 text-sm">
-        <input type="checkbox" class="mt-1" bind:checked={team} data-testid="share-team" />
+        <Checkbox class="mt-0.5" bind:checked={team} data-testid="share-team" />
         <span
           >{m.contacts_visibility_team()} <span class="block text-xs text-muted-foreground"
             >{m.contacts_team_hint()}</span
@@ -97,15 +97,9 @@
           <div class="flex flex-wrap gap-x-4 gap-y-1.5">
             {#each choices.groups as g (g.id)}
               <label class="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
+                <Checkbox
                   checked={groupIds.includes(g.id)}
-                  onchange={(e) =>
-                    (groupIds = toggle(
-                      groupIds,
-                      g.id,
-                      (e.currentTarget as HTMLInputElement).checked,
-                    ))}
+                  onCheckedChange={(on) => (groupIds = toggle(groupIds, g.id, on))}
                 />
                 {g.name}
               </label>
@@ -118,11 +112,9 @@
         <div class="flex flex-wrap gap-x-4 gap-y-1.5">
           {#each choices.people as p (p.id)}
             <label class="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
+              <Checkbox
                 checked={userIds.includes(p.id)}
-                onchange={(e) =>
-                  (userIds = toggle(userIds, p.id, (e.currentTarget as HTMLInputElement).checked))}
+                onCheckedChange={(on) => (userIds = toggle(userIds, p.id, on))}
               />
               {p.name}
             </label>

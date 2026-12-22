@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ChannelType, ContactDto, ContactDraft, ContactVisibility } from '../types'
   import { untrack } from 'svelte'
-  import { enhance, ErrorNotice, Button, Input, Label, Textarea, type AgentReport } from 'eigen-sdk/official/ui'
+  import { Checkbox, NativeSelect, enhance, ErrorNotice, Button, Input, Label, Textarea, type AgentReport } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { readDescription, type ReadDescription } from '../client'
   import {
@@ -262,16 +262,15 @@
       <legend class="mb-1 text-sm font-medium">{m.contacts_how_to_reach()}</legend>
       {#each rows as r, i (r.key)}
         <div class="flex flex-wrap items-center gap-2" data-testid="channel-row">
-          <select
+          <NativeSelect
             name="channelType"
             aria-label={m.contacts_channel_type_aria({ n: i + 1 })}
-            class="border-input bg-card h-8 rounded-md border px-2 text-xs"
             bind:value={r.type}
           >
             {#each CHANNEL_TYPES as type (type)}
               <option value={type}>{CHANNEL_LABEL[type]()}</option>
             {/each}
-          </select>
+          </NativeSelect>
           <Input
             dictation={false}
             class="min-w-48 flex-1"
@@ -323,9 +322,14 @@
       <div class="flex flex-wrap gap-2">
         {#each tagChoices as tag (tag)}
           <label
-            class="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs has-[:checked]:border-foreground has-[:checked]:bg-muted"
+            class="flex cursor-pointer items-center gap-1.5 rounded-full border border-border px-3 py-1 text-xs has-[[data-state=checked]]:border-foreground has-[[data-state=checked]]:bg-muted"
           >
-            <input type="checkbox" name="tag" value={tag} bind:group={checked} class="size-3.5" />
+            <Checkbox
+              name="tag"
+              value={tag}
+              checked={checked.includes(tag)}
+              onCheckedChange={(on) => (checked = on ? [...checked, tag] : checked.filter((t) => t !== tag))}
+            />
             {tag}
           </label>
         {/each}
