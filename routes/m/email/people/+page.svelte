@@ -7,7 +7,6 @@
   import { m } from '../../../../ui/m'
   import { changeSharing } from '../../../../client'
   import ContactList from '../../../../ui/contact-list.svelte'
-  import ContactsPrivacyNote from '../../../../ui/contacts-privacy-note.svelte'
   import NextUpStrip from '../../../../ui/next-up-strip.svelte'
 
   /** /m/email/people: the assistant's "Next up", then everyone you know (by tag, by search). */
@@ -40,7 +39,6 @@
 <svelte:head><title>{docTitle(m.contacts_title(), m.dashboard_section_email())}</title></svelte:head>
 
 <SectionHeader title={m.contacts_title()} testid="contacts-header">
-  {#snippet info()}<ContactsPrivacyNote />{/snippet}
   {#snippet actions()}
     <Button variant="ghost" href="/m/email/people/settings" data-testid="contact-settings"
       >{m.wish_area_settings()}</Button
