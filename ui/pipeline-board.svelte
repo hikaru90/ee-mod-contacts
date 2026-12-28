@@ -4,7 +4,8 @@
   import { Input, NativeSelect, resolve, ErrorNotice, Button, Heading, type AgentReport, nextSort, sortRows, type SortState, SortableHead, rememberedValue, sortStateOf } from 'eigen-sdk/official/ui'
   import { m } from './m'
   import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
-  import { STAGE_LABEL, STAGE_TONE, VIA_LABEL, relativeDays } from './labels'
+  import { STAGE_LABEL, VIA_LABEL, relativeDays } from './labels'
+  import StageLabel from './stage-label.svelte'
   import LogContactForm from './log-contact-form.svelte'
 
   /**
@@ -184,8 +185,7 @@
     >
       <div class="min-w-0">
         <Heading level={3} id={`pipeline-${group.stage}-title`}>
-          <span class="size-2.5 shrink-0 rounded-full" style:background-color={STAGE_TONE[group.stage]} aria-hidden="true"></span>
-          {n + 1} · {info.label()} <span class="font-normal text-muted-foreground">— {info.gtd()}</span>
+          {n + 1} · <StageLabel stage={group.stage} /> <span class="font-normal text-muted-foreground">— {info.gtd()}</span>
         </Heading>
         <p class="text-xs text-muted-foreground">{info.hint()}</p>
       </div>

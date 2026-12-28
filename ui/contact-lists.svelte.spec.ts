@@ -53,6 +53,13 @@ describe('contact-list.svelte', () => {
     await expect.element(page.getByRole('button', { name: 'Delete Bens' })).not.toBeInTheDocument()
   })
 
+  it('says where each contact stands in words, not only by a colour (wish bb63281c)', async () => {
+    render(ContactList, { today: '2026-11-12', empty: 'x', contacts: [dto({ id: 'a', stage: 'waiting' }), dto({ id: 'b', stage: 'inbox' })] })
+    const stages = page.getByTestId('contact-stage')
+    await expect.element(stages.nth(0)).toHaveTextContent('Waiting for a reply')
+    await expect.element(stages.nth(1)).toHaveTextContent('Not contacted yet')
+  })
+
   it('shows no Delete without deletable', async () => {
     render(ContactList, { today: '2026-11-12', empty: 'x', contacts: [dto({ id: 'a', name: 'Mine' })] })
     await expect.element(page.getByTestId('contact-delete-row')).not.toBeInTheDocument()

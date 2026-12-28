@@ -58,7 +58,7 @@ export const STAGE_LABEL: Record<
 
 /**
  * One muted colour per pipeline stage (round 12-10, Ony): where everyone stands at a glance —
- * a dot in the contact list, the pipeline headers and the legend. Design tokens softened toward
+ * a coloured label with its words (stage-label.svelte). Design tokens softened toward
  * the neutral grey so they stay restrained in light and dark mode.
  */
 const muted = (tone: string) => `color-mix(in oklab, var(${tone}) 72%, var(--tone-grey))`
@@ -68,9 +68,6 @@ export const STAGE_TONE: Record<PipelineStage, string> = {
   keep_in_touch: muted('--tone-green'),
   inbox: 'var(--tone-grey)',
 }
-
-/** The stages in their pipeline order (the legend's order). */
-export const STAGE_ORDER: readonly PipelineStage[] = ['next', 'waiting', 'keep_in_touch', 'inbox']
 
 export const NEXT_UP_KIND_LABEL: Record<NextUpKind, () => string> = {
   write: m.contacts_next_up_write,

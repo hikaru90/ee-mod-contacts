@@ -4,7 +4,8 @@
   import type { ContactDto, ShareChoices, SharingResult } from '../types'
   import { Checkbox, enhance, resolve } from 'eigen-sdk/official/ui'
   import { m } from './m'
-  import { relativeDays, STAGE_LABEL, STAGE_ORDER, STAGE_TONE, visibilityLabel } from './labels'
+  import { relativeDays, visibilityLabel } from './labels'
+  import StageLabel from './stage-label.svelte'
   import ChannelLinks from './channel-links.svelte'
   import SharingBar from './sharing-bar.svelte'
 
@@ -99,13 +100,6 @@
         </p>{/if}
     </div>
   {/if}
-  <ul class="flex flex-wrap gap-x-4 gap-y-1 px-1 text-xs text-muted-foreground" aria-label={m.contacts_stage_legend()} data-testid="contacts-stage-legend">
-    {#each STAGE_ORDER as stage (stage)}
-      <li class="flex items-center gap-1.5">
-        <span class="size-2 rounded-full" style:background-color={STAGE_TONE[stage]}></span>{STAGE_LABEL[stage].label()}
-      </li>
-    {/each}
-  </ul>
   <ul class="divide-y divide-border rounded-lg border border-border" data-testid="contacts">
     {#each contacts as c (c.id)}
       <li class="flex gap-3 px-4 py-3 sm:px-5" data-testid="contact-row">
@@ -120,20 +114,12 @@
         {/if}
         <div class="grid min-w-0 flex-1 gap-1.5">
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-              <span
-                class="flex size-2 shrink-0 self-center rounded-full"
-                style:background-color={STAGE_TONE[c.stage]}
-                title={STAGE_LABEL[c.stage].label()}
-                role="img"
-                aria-label={STAGE_LABEL[c.stage].label()}
-                data-testid="contact-stage"
-                data-stage={c.stage}
-              ></span>
+            <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
               <a class="truncate text-sm font-medium hover:underline" href={resolve(`/m/email/people/${c.id}`)}>{c.name}</a>
               {#if c.organisation || c.title}
                 <span class="text-xs text-muted-foreground">{[c.title, c.organisation].filter(Boolean).join(' · ')}</span>
               {/if}
+              <StageLabel stage={c.stage} />
             </div>
             <span class="flex items-baseline gap-3">
               <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>

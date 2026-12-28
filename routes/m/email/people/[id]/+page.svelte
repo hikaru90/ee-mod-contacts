@@ -7,6 +7,7 @@
   import ContactForm from '../../../../../ui/contact-form.svelte'
   import ContactHistory from '../../../../../ui/contact-history.svelte'
   import { relativeDays, visibilityText } from '../../../../../ui/labels'
+  import StageLabel from '../../../../../ui/stage-label.svelte'
   import LogContactForm from '../../../../../ui/log-contact-form.svelte'
 
   /** /m/email/people/[id]: one person — who can see them, log a contact, their history, edit, share, delete. */
@@ -87,6 +88,8 @@
   <ChannelLinks channels={c.channels} />
 
   <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]" data-testid="contact-summary">
+    <dt class="text-muted-foreground">{m.contacts_pipeline()}</dt>
+    <dd><StageLabel stage={c.stage} /></dd>
     {#if c.tags.length > 0}
       <dt class="text-muted-foreground">{m.questions_tags_label()}</dt>
       <dd class="flex flex-wrap gap-1.5">
