@@ -60,6 +60,22 @@ describe('contact-list.svelte', () => {
     await expect.element(stages.nth(1)).toHaveTextContent('Not contacted yet')
   })
 
+  it('says what needs attention right after the stage, and nothing when all is fine (wish bb63281c)', async () => {
+    render(ContactList, {
+      today: '2026-11-12',
+      empty: 'x',
+      contacts: [
+        dto({ id: 'a', name: 'Late', stage: 'next', nextStep: 'Call', nextFollowUpOn: '2026-11-09' }),
+        dto({ id: 'b', name: 'Now', stage: 'waiting', nextFollowUpOn: '2026-11-12' }),
+        dto({ id: 'c', name: 'Stepless', stage: 'next' }),
+        dto({ id: 'd', name: 'Fine', stage: 'next', nextStep: 'Call', nextFollowUpOn: '2026-11-20' }),
+      ],
+    })
+    await expect.element(page.getByTestId('contact-row').nth(3)).toBeVisible()
+    const after = [...document.querySelectorAll('[data-testid="contact-stage"]')].map((e) => e.nextElementSibling?.textContent?.trim() ?? null)
+    expect(after).toEqual(['Overdue by 3 days', 'Due today', 'No next step', null])
+  })
+
   it('shows no Delete without deletable', async () => {
     render(ContactList, { today: '2026-11-12', empty: 'x', contacts: [dto({ id: 'a', name: 'Mine' })] })
     await expect.element(page.getByTestId('contact-delete-row')).not.toBeInTheDocument()

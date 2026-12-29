@@ -1,6 +1,6 @@
 import type { CsvSeparator, CsvTarget } from '../import'
 import type { ContactFieldKey, LogFieldKey } from '../prefill'
-import type { ChannelType, ContactDto, ContactVisibility, NextUpKind, PipelineStage, Via } from '../types'
+import type { Attention, ChannelType, ContactDto, ContactVisibility, NextUpKind, PipelineStage, Via } from '../types'
 import { m } from './m'
 
 /**
@@ -59,14 +59,28 @@ export const STAGE_LABEL: Record<
 /**
  * One muted colour per pipeline stage (round 12-10, Ony): where everyone stands at a glance —
  * a coloured label with its words (stage-label.svelte). Design tokens softened toward
- * the neutral grey so they stay restrained in light and dark mode.
+ * the neutral grey so they stay restrained in light and dark mode. Red, orange and yellow are
+ * kept for ATTENTION_TONE: a stage never uses them (wish bb63281c).
  */
 const muted = (tone: string) => `color-mix(in oklab, var(${tone}) 72%, var(--tone-grey))`
 export const STAGE_TONE: Record<PipelineStage, string> = {
-  next: muted('--tone-coral'),
-  waiting: muted('--tone-yellow'),
+  next: muted('--tone-blue'),
+  waiting: muted('--kind-milestone'),
   keep_in_touch: muted('--tone-green'),
   inbox: 'var(--tone-grey)',
+}
+
+/** What needs attention: red, orange, yellow, always with its words (status-label.svelte). */
+export const ATTENTION_TONE: Record<Attention, string> = {
+  overdue: 'var(--kind-priority-now)',
+  due_today: 'var(--kind-priority-urgent)',
+  no_next_step: 'var(--tone-yellow)',
+}
+
+export const ATTENTION_LABEL: Record<Attention, (daysLate: number) => string> = {
+  overdue: (count) => (count === 1 ? m.contacts_attention_overdue_one({ count }) : m.contacts_attention_overdue_other({ count })),
+  due_today: () => m.contacts_attention_due_today(),
+  no_next_step: () => m.contacts_attention_no_next_step(),
 }
 
 export const NEXT_UP_KIND_LABEL: Record<NextUpKind, () => string> = {

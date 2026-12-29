@@ -126,6 +126,34 @@ export type ContactDto = {
   updatedAt: string
 }
 
+/** Whole days from `today` to `day` (both `YYYY-MM-DD`); negative = past. */
+export function daysUntil(day: string, today: string): number {
+  return Math.round((Date.parse(`${day}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`)) / 86_400_000)
+}
+
+/** What a contact needs now: its day has passed, its day is today, or our move has no next step written down. */
+export const ATTENTIONS = ['overdue', 'due_today', 'no_next_step'] as const
+export type Attention = (typeof ATTENTIONS)[number]
+
+/** What attentionOf looks at. */
+export type AttentionFacts = Pick<ContactDto, 'stage' | 'nextFollowUpOn' | 'nextStep'>
+
+/** "Our move" without a concrete next step written down. */
+export const missesNextStep = (c: Pick<ContactDto, 'stage' | 'nextStep'>): boolean => c.stage === 'next' && c.nextStep === null
+
+/**
+ * The one definition of what needs attention (wish bb63281c), for the pages, the review and the
+ * tools: the most urgent thing first, null when all is fine.
+ */
+export function attentionOf(c: AttentionFacts, today: string): Attention | null {
+  if (c.nextFollowUpOn !== null) {
+    const days = daysUntil(c.nextFollowUpOn, today)
+    if (days < 0) return 'overdue'
+    if (days === 0) return 'due_today'
+  }
+  return missesNextStep(c) ? 'no_next_step' : null
+}
+
 export type FollowUpDue = 'overdue' | 'today' | 'upcoming'
 
 /** A contact in "Follow up next": its follow-up day relative to today. */

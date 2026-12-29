@@ -126,6 +126,29 @@ describe('pipeline-board.svelte (Ony’s groups as GTD lists)', () => {
     await expect.element(page.getByText('Nina Next')).toBeVisible()
   })
 
+  it('a row says what needs attention in a label, next to how long we have waited (wish bb63281c)', async () => {
+    const pipeline = board()
+    pipeline.groups[0]!.items = [
+      item('n1', 'Late', 'next', { nextStep: 'Call', nextFollowUpOn: '2026-11-19', review: review({ daysFromToday: -1, overdue: true, needsReview: true }) }),
+      item('n2', 'Stepless', 'next', { review: review({ missingNextStep: true, needsReview: true }) }),
+      item('n3', 'Fine', 'next', { nextStep: 'Call', nextFollowUpOn: '2026-11-25', review: review({ daysFromToday: 5 }) }),
+    ]
+    pipeline.groups[1]!.items = [
+      item('w1', 'Olli Old', 'waiting', {
+        waitingSince: '2026-11-05',
+        nextFollowUpOn: '2026-11-20',
+        review: review({ daysFromToday: 0, daysWaiting: 15, staleWaiting: true, needsReview: true }),
+      }),
+    ]
+    render(PipelineBoard, { pipeline, onsave: vi.fn(async () => null) })
+    const row = (id: string) => document.querySelector(`[data-testid="pipeline-row"][data-id="${id}"]`)!
+    await expect.element(page.getByText('Olli Old')).toBeVisible()
+    const label = (id: string) => row(id).querySelector('[data-testid="contact-attention"]')?.textContent?.trim() ?? null
+    expect(['n1', 'n2', 'n3', 'w1'].map(label)).toEqual(['Overdue by 1 day', 'No next step', null, 'Due today'])
+    // The wait stays as words; the red text for the day and the step is gone.
+    expect([...document.querySelectorAll('[data-testid="pipeline-flags"]')].map((e) => e.textContent?.trim())).toEqual(['Waiting 15 days'])
+  })
+
   it('dragging a row onto another list moves it there', async () => {
     const onsave = vi.fn(async () => null)
     render(PipelineBoard, { pipeline: board(), onsave })

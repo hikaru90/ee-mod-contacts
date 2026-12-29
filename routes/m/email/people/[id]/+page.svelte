@@ -8,6 +8,7 @@
   import ContactHistory from '../../../../../ui/contact-history.svelte'
   import { relativeDays, visibilityText } from '../../../../../ui/labels'
   import StageLabel from '../../../../../ui/stage-label.svelte'
+  import StatusLabel from '../../../../../ui/status-label.svelte'
   import LogContactForm from '../../../../../ui/log-contact-form.svelte'
 
   /** /m/email/people/[id]: one person — who can see them, log a contact, their history, edit, share, delete. */
@@ -89,7 +90,10 @@
 
   <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]" data-testid="contact-summary">
     <dt class="text-muted-foreground">{m.contacts_pipeline()}</dt>
-    <dd><StageLabel stage={c.stage} /></dd>
+    <dd class="flex flex-wrap items-center gap-2">
+      <StageLabel stage={c.stage} />
+      <StatusLabel contact={c} today={data.today} />
+    </dd>
     {#if c.tags.length > 0}
       <dt class="text-muted-foreground">{m.questions_tags_label()}</dt>
       <dd class="flex flex-wrap gap-1.5">

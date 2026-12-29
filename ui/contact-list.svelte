@@ -6,6 +6,7 @@
   import { m } from './m'
   import { relativeDays, visibilityLabel } from './labels'
   import StageLabel from './stage-label.svelte'
+  import StatusLabel from './status-label.svelte'
   import ChannelLinks from './channel-links.svelte'
   import SharingBar from './sharing-bar.svelte'
 
@@ -112,14 +113,17 @@
             data-testid="contact-select"
           />
         {/if}
-        <div class="grid min-w-0 flex-1 gap-1.5">
+        <div class="grid min-w-0 flex-1 grid-cols-1 gap-1.5">
           <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
             <div class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <a class="truncate text-sm font-medium hover:underline" href={resolve(`/m/email/people/${c.id}`)}>{c.name}</a>
+              <a class="min-w-0 text-sm font-medium wrap-anywhere hover:underline" href={resolve(`/m/email/people/${c.id}`)}>{c.name}</a>
               {#if c.organisation || c.title}
                 <span class="text-xs text-muted-foreground">{[c.title, c.organisation].filter(Boolean).join(' · ')}</span>
               {/if}
-              <StageLabel stage={c.stage} />
+              <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <StageLabel stage={c.stage} />
+                <StatusLabel contact={c} {today} />
+              </span>
             </div>
             <span class="flex items-baseline gap-3">
               <span class="text-xs text-muted-foreground" data-testid="contact-visibility">{visibilityLabel(c)}</span>

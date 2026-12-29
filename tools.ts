@@ -33,6 +33,9 @@ import {
   PIPELINE_STAGES,
   VIA_TYPES,
   WAITING_REVIEW_DAYS,
+  attentionOf,
+  type Attention,
+  type ContactDto,
 } from './types'
 
 /**
@@ -106,9 +109,10 @@ const listInput = z
   .object({
     tag: z.string().max(CONTACT_LIMITS.tag).optional().describe('only contacts with this tag'),
     query: z.string().max(CONTACT_LIMITS.name).optional().describe('search in name and organisation'),
+    today: day.optional().describe('the day attention is seen from; defaults to today (UTC)'),
   })
   .strict()
-const getInput = z.object({ id }).strict()
+const getInput = z.object({ id, today: day.optional().describe('the day attention is seen from; defaults to today (UTC)') }).strict()
 const followUpsInput = z.object({ today: day.optional().describe('defaults to today (UTC)') }).strict()
 const pipelineInput = z
   .object({
@@ -204,6 +208,12 @@ async function liveAgentPerson(ctx: ToolContext): Promise<string | null> {
   return (await authOf(contactsContext()).roleOf(ctx.principal.id)) ? ctx.principal.id : null
 }
 
+/** The contact with what it needs now, as the pages label it. */
+const withAttention = <C extends ContactDto>(c: C, today: string): C & { attention: Attention | null } => ({ ...c, attention: attentionOf(c, today) })
+
+const ATTENTION_SUMMARY =
+  'attention says what a contact needs now: overdue (its follow-up day has passed), due_today, no_next_step (our move without one), or null when all is fine.'
+
 const utcToday = () => new Date().toISOString().slice(0, 10)
 
 export function createContactsTools(opts: ContactsToolDeps = {}): ToolDescriptor[] {
@@ -223,24 +233,27 @@ export function createContactsTools(opts: ContactsToolDeps = {}): ToolDescriptor
     {
       name: 'contacts.list',
       module: CONTACTS_MODULE_ID,
-      summary:
-        'List the people in Contacts you may see (by name): organisation, role, channels (email, phone, LinkedIn, website), where you met, why they matter, tags, last contacted, next follow-up. Filter by one tag and/or search name and organisation. Also returns the tags in use.',
+      summary: `List the people in Contacts you may see (by name): organisation, role, channels (email, phone, LinkedIn, website), where you met, why they matter, tags, last contacted, next follow-up. ${ATTENTION_SUMMARY} Filter by one tag and/or search name and organisation. Also returns the tags in use.`,
       auditClass: 'read',
       inputSchema: listInput,
       permission: { roles: ['admin', 'member', 'agent'] },
       handler: async (ctx, input) => {
         const i = listInput.parse(input)
-        return listContacts(await deps(), await actorOf(ctx), { tag: i.tag, query: i.query })
+        const out = await listContacts(await deps(), await actorOf(ctx), { tag: i.tag, query: i.query })
+        return { ...out, contacts: out.contacts.map((c) => withAttention(c, i.today ?? today())) }
       },
     },
     {
       name: 'contacts.get',
       module: CONTACTS_MODULE_ID,
-      summary: 'Read one contact by id.',
+      summary: `Read one contact by id. ${ATTENTION_SUMMARY}`,
       auditClass: 'read',
       inputSchema: getInput,
       permission: { roles: ['admin', 'member', 'agent'] },
-      handler: async (ctx, input) => getContact(await deps(), await actorOf(ctx), getInput.parse(input).id),
+      handler: async (ctx, input) => {
+        const i = getInput.parse(input)
+        return withAttention(await getContact(await deps(), await actorOf(ctx), i.id), i.today ?? today())
+      },
     },
     {
       name: 'contacts.follow_ups',
@@ -257,14 +270,17 @@ export function createContactsTools(opts: ContactsToolDeps = {}): ToolDescriptor
     {
       name: 'contacts.pipeline',
       module: CONTACTS_MODULE_ID,
-      summary: `The contact pipeline, Getting Things Done style: every contact you may see in its list — next (our move: a next step we own), waiting (on their reply, since when), keep_in_touch (tickler: check in on next_follow_up_on), inbox (not contacted yet) — each with who on our side holds it, how we are in touch, latest status, next step and its day. The weekly review flags what to look at: days that have passed, replies waited on longer than ${WAITING_REVIEW_DAYS} days, our moves with no next step, and the inbox. Also lists the people who can hold a contact (their ids for owner_id). Move a contact with contacts.update (stage) or contacts.log_contact.`,
+      summary: `The contact pipeline, Getting Things Done style: every contact you may see in its list — next (our move: a next step we own), waiting (on their reply, since when), keep_in_touch (tickler: check in on next_follow_up_on), inbox (not contacted yet) — each with who on our side holds it, how we are in touch, latest status, next step and its day. ${ATTENTION_SUMMARY} The weekly review flags what to look at: days that have passed, replies waited on longer than ${WAITING_REVIEW_DAYS} days, our moves with no next step, and the inbox. Also lists the people who can hold a contact (their ids for owner_id). Move a contact with contacts.update (stage) or contacts.log_contact.`,
       auditClass: 'read',
       inputSchema: pipelineInput,
       permission: { roles: ['admin', 'member', 'agent'] },
       handler: async (ctx, input) => {
         const i = pipelineInput.parse(input)
         const out = await pipeline(await deps(), await actorOf(ctx), i.today ?? today())
-        return i.stage ? { ...out, groups: out.groups.filter((g) => g.stage === i.stage) } : out
+        const groups = out.groups
+          .filter((g) => !i.stage || g.stage === i.stage)
+          .map((g) => ({ ...g, items: g.items.map((c) => withAttention(c, out.today)) }))
+        return { ...out, groups }
       },
     },
     {

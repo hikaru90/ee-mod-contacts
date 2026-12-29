@@ -107,6 +107,24 @@ describe('contacts.* tools', () => {
     expect(later.followUps.map((c) => c.due)).toEqual(['overdue'])
   })
 
+  it('list, get and pipeline say what needs attention, as the pages do (wish bb63281c)', async () => {
+    const { tools, anasPrivate } = await setup()
+    const ctx = humanCtx('ana')
+    type Seen = ContactDto & { attention: string | null }
+    const read = async (today?: string) => {
+      const day = today ? { today } : {}
+      const list = (await tools['contacts.list'].handler(ctx, day)) as { contacts: Seen[] }
+      const one = (await tools['contacts.get'].handler(ctx, { id: anasPrivate.id, ...day })) as Seen
+      const board = (await tools['contacts.pipeline'].handler(ctx, day)) as { groups: Array<{ items: Seen[] }> }
+      return [list.contacts[0]!.attention, one.attention, board.groups.flatMap((g) => g.items)[0]!.attention]
+    }
+    expect(await read()).toEqual([null, null, null])
+    expect(await read('2026-11-13')).toEqual(['due_today', 'due_today', 'due_today'])
+    expect(await read('2026-11-14')).toEqual(['overdue', 'overdue', 'overdue'])
+    await tools['contacts.update'].handler(ctx, { id: anasPrivate.id, stage: 'next', next_follow_up_on: null })
+    expect(await read()).toEqual(['no_next_step', 'no_next_step', 'no_next_step'])
+  })
+
   it('works the pipeline: reads the lists and the review, moves a contact, sets who holds it and how we are in touch', async () => {
     const { tools, anasPrivate } = await setup()
     const ctx = humanCtx('ana')

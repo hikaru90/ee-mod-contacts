@@ -3,9 +3,10 @@
   import { onMount } from 'svelte'
   import { Input, NativeSelect, resolve, ErrorNotice, Button, Heading, type AgentReport, nextSort, sortRows, type SortState, SortableHead, rememberedValue, sortStateOf } from 'eigen-sdk/official/ui'
   import { m } from './m'
-  import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES } from '../types'
+  import { CONTACT_LIMITS, PIPELINE_STAGES, VIA_TYPES, attentionOf } from '../types'
   import { STAGE_LABEL, VIA_LABEL, relativeDays } from './labels'
   import StageLabel from './stage-label.svelte'
+  import StatusLabel from './status-label.svelte'
   import LogContactForm from './log-contact-form.svelte'
 
   /**
@@ -102,22 +103,6 @@
     Math.round(
       (Date.parse(`${day}T00:00:00Z`) - Date.parse(`${pipeline.today}T00:00:00Z`)) / 86_400_000,
     )
-
-  /** What the weekly review notices on this row, in words. */
-  function flags(i: PipelineItem): string[] {
-    const out: string[] = []
-    if (i.review.staleWaiting && i.review.daysWaiting !== null)
-      out.push(m.contacts_waiting_days({ count: i.review.daysWaiting }))
-    if (i.review.overdue && i.review.daysFromToday !== null)
-      out.push(
-        m.contacts_flag_overdue({
-          label: STAGE_LABEL[i.stage].dateLabel(),
-          when: relativeDays(i.review.daysFromToday),
-        }),
-      )
-    if (i.review.missingNextStep) out.push(m.contacts_flag_no_next_step())
-    return out
-  }
 
   const cell = 'px-2 py-2 align-top'
   const control = 'w-full min-w-28'
@@ -256,7 +241,6 @@
           </thead>
           <tbody class="divide-y divide-border">
             {#each items as i (i.id)}
-              {@const rowFlags = flags(i)}
               <tr
                 draggable="true"
                 ondragstart={(e) => ondragstart(e, i.id)}
@@ -273,14 +257,16 @@
                   {#if i.organisation}<div class="text-xs text-muted-foreground">
                       {i.organisation}
                     </div>{/if}
-                  {#if i.stage === 'waiting' && i.review.daysWaiting !== null && !i.review.staleWaiting}
-                    <div class="text-xs text-muted-foreground">
-                      {m.contacts_waiting_days({ count: i.review.daysWaiting })}
-                    </div>
-                  {/if}
-                  {#if rowFlags.length > 0}
-                    <div class="text-xs font-medium text-destructive" data-testid="pipeline-flags">
-                      {rowFlags.join(' · ')}
+                  {#if i.review.daysWaiting !== null || attentionOf(i, pipeline.today)}
+                    <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <StatusLabel contact={i} today={pipeline.today} />
+                      {#if i.review.staleWaiting && i.review.daysWaiting !== null}
+                        <span class="text-xs font-medium text-destructive" data-testid="pipeline-flags"
+                          >{m.contacts_waiting_days({ count: i.review.daysWaiting })}</span
+                        >
+                      {:else if i.review.daysWaiting !== null}
+                        <span class="text-xs text-muted-foreground">{m.contacts_waiting_days({ count: i.review.daysWaiting })}</span>
+                      {/if}
                     </div>
                   {/if}
                   {#if errors[i.id]}<ErrorNotice

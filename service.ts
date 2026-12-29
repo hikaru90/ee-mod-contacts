@@ -24,7 +24,10 @@ import {
   PIPELINE_STAGES,
   VIA_TYPES,
   WAITING_REVIEW_DAYS,
+  attentionOf,
   dayIn,
+  daysUntil,
+  missesNextStep,
   type Channel,
   type ChannelType,
   type ContactDto,
@@ -460,10 +463,8 @@ export async function getContact(d: ContactsDeps, actor: Actor, rawId: unknown):
   return (await dtos(d, v, [await visibleRow(d, v, rawId)]))[0]!
 }
 
-const dayNumber = (day: string) => Date.parse(`${day}T00:00:00Z`) / 86_400_000
-
 function addDays(day: string, days: number): string {
-  return new Date((dayNumber(day) + days) * 86_400_000).toISOString().slice(0, 10)
+  return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10)
 }
 
 /**
@@ -480,12 +481,12 @@ export async function followUps(d: ContactsDeps, actor: Actor, rawToday: unknown
   const rows = await d.store.followUps(scope, addDays(today, FOLLOW_UP_WINDOW_DAYS))
   const ctx = await dtoContext(d, v, rows)
   return rows.map((row) => {
-    const daysFromToday = dayNumber(row.nextFollowUpOn!) - dayNumber(today)
+    const attention = attentionOf(row, today)
     return {
       ...toDto(row, ctx, v),
       nextFollowUpOn: row.nextFollowUpOn!,
-      due: daysFromToday < 0 ? 'overdue' : daysFromToday === 0 ? 'today' : 'upcoming',
-      daysFromToday,
+      due: attention === 'overdue' ? 'overdue' : attention === 'due_today' ? 'today' : 'upcoming',
+      daysFromToday: daysUntil(row.nextFollowUpOn!, today),
     }
   })
 }
@@ -515,11 +516,11 @@ export async function pipeline(d: ContactsDeps, actor: Actor, rawToday: unknown)
   const ctx = await dtoContext(d, v, rows)
   const names = ctx.names
   const items = rows.map((row): PipelineItem => {
-    const daysFromToday = row.nextFollowUpOn === null ? null : dayNumber(row.nextFollowUpOn) - dayNumber(today)
-    const daysWaiting = row.stage === 'waiting' && row.waitingSince !== null ? dayNumber(today) - dayNumber(row.waitingSince) : null
-    const overdue = daysFromToday !== null && daysFromToday < 0
+    const daysFromToday = row.nextFollowUpOn === null ? null : daysUntil(row.nextFollowUpOn, today)
+    const daysWaiting = row.stage === 'waiting' && row.waitingSince !== null ? daysUntil(today, row.waitingSince) : null
+    const overdue = attentionOf(row, today) === 'overdue'
     const staleWaiting = daysWaiting !== null && daysWaiting > WAITING_REVIEW_DAYS
-    const missingNextStep = row.stage === 'next' && row.nextStep === null
+    const missingNextStep = missesNextStep(row)
     return {
       ...toDto(row, ctx, v),
       review: {
